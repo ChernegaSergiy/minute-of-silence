@@ -207,6 +207,10 @@ impl AppState {
             .map_err(|e| crate::AppError::Settings(e.to_string()))?;
         settings.save_to_store(&self.app_handle)?;
         self.apply_settings_update(settings.clone());
+        #[cfg(target_os = "android")]
+        if let Err(error) = crate::platform::android::audio::update_volume(&settings) {
+            log::warn!("Failed to apply saved Android player volume: {error}");
+        }
         Ok(settings)
     }
 
@@ -257,6 +261,10 @@ impl AppState {
         }
 
         self.apply_settings_update(settings.clone());
+        #[cfg(target_os = "android")]
+        if let Err(error) = crate::platform::android::audio::update_volume(&settings) {
+            log::warn!("Failed to apply saved Android player volume: {error}");
+        }
         Ok(settings)
     }
 
