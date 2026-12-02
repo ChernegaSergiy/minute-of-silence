@@ -152,7 +152,7 @@
     },
     "headphone_volume": {
       "label": "Separate headphone volume",
-      "description": "Use a separate player volume for recognized wired, USB and BLE headphones on Android. Known non-headphone outputs, including Bluetooth A2DP, use the normal volume. Unknown routes use the lower of the two configured levels. This setting stays on this device.",
+      "description": "Use a separate player volume for recognized wired, USB and BLE headphones on Android. Known outputs not covered by this setting, including Bluetooth A2DP, use the normal volume. Unknown routes use the lower of the two configured levels. This setting stays on this device.",
       "level": "Headphone volume"
     },
     "volume_priority": {
