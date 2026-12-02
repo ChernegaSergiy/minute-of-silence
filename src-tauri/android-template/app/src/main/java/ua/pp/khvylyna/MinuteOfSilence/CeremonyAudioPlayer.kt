@@ -44,11 +44,25 @@ class CeremonyAudioPlayer(private val context: Context) {
   /** Queues a recording behind the ones already queued and starts playing if idle. */
   fun enqueue(name: String, volume: Float, headphoneVolume: Float? = null) {
     synchronized(lock) {
-      gain = volume.coerceIn(0f, 1f)
-      headphoneGain = headphoneVolume?.coerceIn(0f, 1f)
+      updateVolume(volume, headphoneVolume)
       queue.addLast(name)
       if (player == null) {
         playNext()
+      }
+    }
+  }
+
+  /** Applies saved player gains without restarting the current recording. */
+  fun updateVolume(volume: Float, headphoneVolume: Float?) {
+    synchronized(lock) {
+      gain = volume.coerceIn(0f, 1f)
+      headphoneGain = headphoneVolume?.coerceIn(0f, 1f)
+      if (headphoneGain == null) {
+        stopWatchingDevices()
+      }
+      player?.let {
+        watchDevicesIfNeeded()
+        applyVolume(it)
       }
     }
   }
@@ -103,9 +117,8 @@ class CeremonyAudioPlayer(private val context: Context) {
           next.setVolume(initialGain, initialGain)
           if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             next.addOnRoutingChangedListener(routingListener, mainHandler)
-          } else if (headphoneGain != null && !watchingDevices) {
-            audioManager.registerAudioDeviceCallback(deviceCallback, mainHandler)
-            watchingDevices = true
+          } else {
+            watchDevicesIfNeeded()
           }
           next.setOnCompletionListener { finished(it) }
           next.setOnErrorListener { finishedPlayer, _, _ ->
@@ -166,6 +179,13 @@ class CeremonyAudioPlayer(private val context: Context) {
       target.setVolume(selectedGain, selectedGain)
     } catch (error: IllegalStateException) {
       Log.w(TAG, "Unable to update gain for the current audio route", error)
+    }
+  }
+
+  private fun watchDevicesIfNeeded() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P && headphoneGain != null && !watchingDevices) {
+      audioManager.registerAudioDeviceCallback(deviceCallback, mainHandler)
+      watchingDevices = true
     }
   }
 
