@@ -13,7 +13,7 @@ std = ["dep:rand", "dep:tokio"]
 aes-gcm = { version = "0.11.1", default-features = false, features = ["aes", "alloc", "zeroize"] }
 hkdf = { version = "0.13", default-features = false }
 pake-cpace-embedded = "0.2.2"
-rand = { version = "0.8", default-features = false, features = ["getrandom"], optional = true }
+rand = { version = "0.10", default-features = false, features = ["std_rng", "sys_rng"], optional = true }
 rand_core = { version = "0.6.4", default-features = false }
 sha2 = { version = "=0.11.0", default-features = false }
 tokio = { version = "1.52", default-features = false, features = ["io-util", "net"], optional = true }

@@ -17,6 +17,8 @@ pub mod channel;
 pub mod pake;
 pub mod protocol;
 #[cfg(feature = "std")]
+pub mod random;
+#[cfg(feature = "std")]
 pub mod transport;
 pub mod window;
 

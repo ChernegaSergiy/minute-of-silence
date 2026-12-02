@@ -3,14 +3,15 @@ use std::{
     time::Duration,
 };
 
+use khvylyna_pairing::random::SecureRng;
 use khvylyna_pairing::{now_ms, transport, window::PairingWindow};
-use rand::rngs::OsRng;
 use tokio::net::{TcpListener, TcpStream};
 
 #[tokio::test]
 async fn pairing_code_accepts_only_one_encrypted_transfer() {
     let window = Arc::new(Mutex::new(
-        PairingWindow::new(now_ms(), &mut OsRng).expect("window"),
+        PairingWindow::new(now_ms(), &mut SecureRng::new().expect("system entropy"))
+            .expect("window"),
     ));
     let code = window
         .lock()

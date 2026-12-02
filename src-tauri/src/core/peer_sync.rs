@@ -283,7 +283,7 @@ fn sanitize_sender_name(raw: &str) -> String {
 mod tests {
     use super::*;
     use khvylyna_pairing::now_ms;
-    use rand::rngs::OsRng;
+    use khvylyna_pairing::random::SecureRng;
     use tokio::io::AsyncReadExt;
 
     #[tokio::test]
@@ -365,7 +365,8 @@ mod tests {
             .expect("bind loopback");
         let port = listener.local_addr().expect("local addr").port();
         let window = Arc::new(Mutex::new(
-            PairingWindow::new(now_ms(), &mut OsRng).expect("pairing window"),
+            PairingWindow::new(now_ms(), &mut SecureRng::new().expect("system entropy"))
+                .expect("pairing window"),
         ));
         let code = window
             .lock()
