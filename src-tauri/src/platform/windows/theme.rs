@@ -36,8 +36,8 @@ pub fn start_theme_watcher(app_handle: AppHandle) {
                     false,
                 );
 
-                if result.is_ok() {
-                    if let Some(tray) = app_handle.tray_by_id("main") {
+                if result.is_ok()
+                    && let Some(tray) = app_handle.tray_by_id("main") {
                         let is_dark = detect_system_theme();
                         let icon = if is_dark {
                             tauri::include_image!("icons/tray-icon-32-light.png")
@@ -47,7 +47,6 @@ pub fn start_theme_watcher(app_handle: AppHandle) {
                         let _ = tray.set_icon(Some(icon));
                         log::info!("Theme changed, tray icon updated");
                     }
-                }
             }
         }
         let _ = RegCloseKey(hkey);
@@ -61,11 +60,9 @@ pub fn detect_system_theme() -> bool {
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
     if let Ok(key) =
         hkcu.open_subkey("SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize")
-    {
-        if let Ok(value) = key.get_value::<u32, _>("AppsUseLightTheme") {
+        && let Ok(value) = key.get_value::<u32, _>("AppsUseLightTheme") {
             return value == 0;
         }
-    }
     false
 }
 
