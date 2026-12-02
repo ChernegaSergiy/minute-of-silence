@@ -51,7 +51,7 @@ khvylyna-core = { path = "../crates/khvylyna-core" }
 khvylyna-pairing = { path = "../crates/khvylyna-pairing" }
 
 [target.'cfg(target_os = "android")'.dependencies]
-jni = "0.21"
+jni = "0.22"
 
 [target.'cfg(not(target_os = "android"))'.dependencies]
 rodio = { version = "0.23", default-features = false, features = ["playback", "symphonia-ogg", "symphonia-vorbis"] }
