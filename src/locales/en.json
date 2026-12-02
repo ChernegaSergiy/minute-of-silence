@@ -150,6 +150,11 @@
       "label": "Volume",
       "description": "Volume level for the ceremony audio."
     },
+    "headphone_volume": {
+      "label": "Separate headphone volume",
+      "description": "Use a separate player volume for recognized wired, USB and BLE headphones on Android. Other outputs, including Bluetooth A2DP, use the normal volume. This setting stays on this device.",
+      "level": "Headphone volume"
+    },
     "volume_priority": {
       "label": "Volume priority",
       "description": "Forces the selected level during the ceremony."
