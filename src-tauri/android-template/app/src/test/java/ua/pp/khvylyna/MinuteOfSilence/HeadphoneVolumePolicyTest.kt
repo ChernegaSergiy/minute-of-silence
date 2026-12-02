@@ -64,7 +64,7 @@ class HeadphoneVolumePolicyTest {
   }
 
   @Test
-  fun changingRoutesRecalculatesGainAndHandlesMultipleOutputs() {
+  fun outputTypeInputsSelectGainIncludingMultipleOutputs() {
     assertGain(0.25f, 0.8f, 0.25f, listOf(AudioDeviceInfo.TYPE_WIRED_HEADPHONES))
     assertGain(0.8f, 0.8f, 0.25f, listOf(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER))
     assertGain(0.25f, 0.8f, 0.25f, listOf(
