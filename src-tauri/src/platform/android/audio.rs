@@ -31,13 +31,31 @@ pub fn enqueue(name: &str, volume: f32) -> Result<()> {
             None
         });
     let headphone_volume = settings
+        .as_ref()
         .filter(|settings| settings.headphone_volume_enabled)
         .map(|settings| f32::from(settings.headphone_volume.min(100)) / 100.0);
+    let volume = settings
+        .as_ref()
+        .map_or(volume, |settings| f32::from(settings.volume.min(100)) / 100.0);
     device::call(
         "enqueueAudio",
         json!({
             "name": name,
             "volume": volume,
+            "headphoneVolume": headphone_volume,
+        }),
+    )
+}
+
+/// Applies persisted volume settings to the native player without restarting playback.
+pub fn update_volume(settings: &crate::Settings) -> Result<()> {
+    let headphone_volume = settings
+        .headphone_volume_enabled
+        .then(|| f32::from(settings.headphone_volume.min(100)) / 100.0);
+    device::call(
+        "updateAudioVolume",
+        json!({
+            "volume": f32::from(settings.volume.min(100)) / 100.0,
             "headphoneVolume": headphone_volume,
         }),
     )
