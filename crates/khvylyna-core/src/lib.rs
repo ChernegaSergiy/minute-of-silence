@@ -169,6 +169,7 @@ mod tests {
         let mut settings: Settings = serde_json::from_str("{}").expect("legacy settings");
         assert!(!settings.headphone_volume_enabled);
         assert_eq!(settings.headphone_volume, 50);
+        settings.migrate();
         for volume in [0, 100] {
             settings.headphone_volume = volume;
             assert!(settings.validate().is_ok());
