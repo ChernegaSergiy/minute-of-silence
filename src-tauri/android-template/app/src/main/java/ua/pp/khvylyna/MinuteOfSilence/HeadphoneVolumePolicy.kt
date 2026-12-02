@@ -8,6 +8,9 @@ object HeadphoneVolumePolicy {
     val normalGain = normal.coerceIn(0f, 1f)
     val headphoneGain = headphones?.coerceIn(0f, 1f) ?: return normalGain
     if (deviceTypes.isNullOrEmpty()) return minOf(normalGain, headphoneGain)
+    if (deviceTypes.any { !isHeadphone(it) && !isNormalOutput(it) }) {
+      return minOf(normalGain, headphoneGain)
+    }
     return if (deviceTypes.any { isHeadphone(it) }) headphoneGain else normalGain
   }
 
@@ -16,6 +19,15 @@ object HeadphoneVolumePolicy {
     AudioDeviceInfo.TYPE_WIRED_HEADSET,
     AudioDeviceInfo.TYPE_USB_HEADSET,
     AudioDeviceInfo.TYPE_BLE_HEADSET -> true
+    else -> false
+  }
+
+  private fun isNormalOutput(type: Int): Boolean = when (type) {
+    AudioDeviceInfo.TYPE_BUILTIN_EARPIECE,
+    AudioDeviceInfo.TYPE_BUILTIN_SPEAKER,
+    AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+    AudioDeviceInfo.TYPE_USB_DEVICE,
+    AudioDeviceInfo.TYPE_BLE_SPEAKER -> true
     else -> false
   }
 }
