@@ -361,11 +361,11 @@ impl CeremonyScheduler {
             let path_str = link.to_string_lossy();
             if let Some(tz_name) = path_str.rsplit("/zoneinfo/").next() {
                 let tz_name = tz_name.trim();
-                if !tz_name.is_empty() {
-                    if let Ok(tz) = tz_name.parse::<chrono_tz::Tz>() {
-                        let now = Utc::now();
-                        return tz.offset_from_utc_datetime(&now.naive_utc()).fix();
-                    }
+                if !tz_name.is_empty()
+                    && let Ok(tz) = tz_name.parse::<chrono_tz::Tz>()
+                {
+                    let now = Utc::now();
+                    return tz.offset_from_utc_datetime(&now.naive_utc()).fix();
                 }
             }
         }

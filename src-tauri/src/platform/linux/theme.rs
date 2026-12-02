@@ -32,26 +32,25 @@ pub fn start_theme_watcher(app_handle: AppHandle) {
         };
 
         for signal in iter {
-            if let Ok(args) = signal.args() {
-                if *args.namespace() == "org.freedesktop.appearance"
-                    && *args.key() == "color-scheme"
-                {
-                    let is_dark = is_dark_mode();
+            if let Ok(args) = signal.args()
+                && *args.namespace() == "org.freedesktop.appearance"
+                && *args.key() == "color-scheme"
+            {
+                let is_dark = is_dark_mode();
 
-                    if is_gnome() {
-                        // Skip redundant updates on GNOME as the panel is always dark.
-                        continue;
-                    }
+                if is_gnome() {
+                    // Skip redundant updates on GNOME as the panel is always dark.
+                    continue;
+                }
 
-                    if let Some(tray) = app_handle.tray_by_id("main") {
-                        let icon = if is_dark {
-                            tauri::include_image!("icons/tray-icon-32-light.png")
-                        } else {
-                            tauri::include_image!("icons/tray-icon-32-dark.png")
-                        };
-                        let _ = tray.set_icon(Some(icon));
-                        log::info!("System theme changed via Portal, tray icon updated");
-                    }
+                if let Some(tray) = app_handle.tray_by_id("main") {
+                    let icon = if is_dark {
+                        tauri::include_image!("icons/tray-icon-32-light.png")
+                    } else {
+                        tauri::include_image!("icons/tray-icon-32-dark.png")
+                    };
+                    let _ = tray.set_icon(Some(icon));
+                    log::info!("System theme changed via Portal, tray icon updated");
                 }
             }
         }
@@ -62,14 +61,12 @@ pub fn detect_system_theme() -> bool {
     use std::process::Command;
 
     // 1. Primary method: XDG Desktop Portal (Universal)
-    if let Ok(conn) = Connection::session() {
-        if let Ok(proxy) = PortalSettingsProxyBlocking::new(&conn) {
-            if let Ok(val) = proxy.read("org.freedesktop.appearance", "color-scheme") {
-                if let Ok(scheme) = u32::try_from(val) {
-                    return scheme == 1; // 1 = Prefer Dark
-                }
-            }
-        }
+    if let Ok(conn) = Connection::session()
+        && let Ok(proxy) = PortalSettingsProxyBlocking::new(&conn)
+        && let Ok(val) = proxy.read("org.freedesktop.appearance", "color-scheme")
+        && let Ok(scheme) = u32::try_from(val)
+    {
+        return scheme == 1; // 1 = Prefer Dark
     }
 
     // 2. Fallback: KDE specific via kreadconfig

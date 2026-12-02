@@ -80,7 +80,7 @@ chmod +x Minute.of.Silence_0.12.2_amd64.AppImage
 
 | Tool | Minimum version |
 | --- | --- |
-| Rust | 1.85 |
+| Rust | 1.92 |
 | Node.js | 20 LTS |
 | Tauri CLI | 2.x |
 

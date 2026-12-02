@@ -34,10 +34,11 @@ pub async fn pause_all() -> Result<Vec<String>> {
                     .build()
                     .map_err(|e| AppError::Platform(e.to_string()))?;
 
-                if let Ok(status) = player.playback_status() {
-                    if status == "Playing" && player.pause().is_ok() {
-                        paused_names.push(name.to_string());
-                    }
+                if let Ok(status) = player.playback_status()
+                    && status == "Playing"
+                    && player.pause().is_ok()
+                {
+                    paused_names.push(name.to_string());
                 }
             }
         }
@@ -63,10 +64,10 @@ pub async fn resume_specific(players: Vec<String>) -> Result<()> {
                 .build()
                 .map_err(|e| AppError::Platform(e.to_string()))?;
 
-            if let Ok(status) = player.playback_status() {
-                if status == "Paused" {
-                    let _ = player.play();
-                }
+            if let Ok(status) = player.playback_status()
+                && status == "Paused"
+            {
+                let _ = player.play();
             }
         }
         Ok(())
