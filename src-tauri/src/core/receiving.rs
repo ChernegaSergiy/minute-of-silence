@@ -109,11 +109,10 @@ impl ReceivingState {
                     responder_task.abort();
                     let _ = responder_task.await;
                 }
-                if !requested {
-                    if let Err(error) = notify_app.emit(RECEIVING_STOPPED_EVENT, ()) {
+                if !requested
+                    && let Err(error) = notify_app.emit(RECEIVING_STOPPED_EVENT, ()) {
                         log::warn!("Failed to report stopped settings receiver: {error}");
                     }
-                }
             });
             *current = Some(Session {
                 shutdown,
