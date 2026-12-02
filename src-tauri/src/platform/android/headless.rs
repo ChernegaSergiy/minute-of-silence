@@ -7,7 +7,10 @@ use crate::core::settings::{PersonalDate, read_store_personal_dates, read_store_
 use crate::state::AppState;
 use crate::state::CeremonyRuntime;
 use chrono::{DateTime, Local};
-use jni::JNIEnv;
+use jni::EnvUnowned;
+use jni::errors::ThrowRuntimeExAndDefault;
+use jni::strings::JNIString;
+use jni::jni_str;
 use jni::objects::{JObject, JString};
 use serde::Serialize;
 use serde_json::Value;
@@ -67,7 +70,7 @@ pub(crate) fn remember_start(started: DateTime<Local>) {
 
 #[unsafe(no_mangle)]
 extern "system" fn Java_ua_pp_khvylyna_MinuteOfSilence_CeremonyDevice_startSchedulerNative(
-    _env: JNIEnv<'_>,
+    _env: EnvUnowned<'_>,
     _host: JObject<'_>,
 ) {
     if SCHEDULER_RUNNING.swap(true, Ordering::AcqRel) {
@@ -155,20 +158,17 @@ pub(crate) fn clear_skip_date(runtime: &Arc<CeremonyRuntime>) -> crate::error::R
 
 #[unsafe(no_mangle)]
 extern "system" fn Java_ua_pp_khvylyna_MinuteOfSilence_CeremonyDevice_handleNotificationActionNative(
-    mut env: JNIEnv<'_>,
+    mut env: EnvUnowned<'_>,
     _host: JObject<'_>,
     action: JString<'_>,
     target_date: JString<'_>,
 ) -> jni::sys::jstring {
+    env.with_env(|env| -> jni::errors::Result<jni::sys::jstring> {
     let result = (|| -> std::result::Result<jni::sys::jstring, String> {
-        let action: String = env
-            .get_string(&action)
-            .map_err(|error| error.to_string())?
-            .into();
-        let target_date: String = env
-            .get_string(&target_date)
-            .map_err(|error| error.to_string())?
-            .into();
+        let action = action.try_to_string(env)
+            .map_err(|error| error.to_string())?;
+        let target_date = target_date.try_to_string(env)
+            .map_err(|error| error.to_string())?;
         let payload = serde_json::json!({ "action": action, "targetDate": target_date });
         let request: NotificationActionRequest =
             serde_json::from_value(payload).map_err(|error| error.to_string())?;
@@ -179,12 +179,13 @@ extern "system" fn Java_ua_pp_khvylyna_MinuteOfSilence_CeremonyDevice_handleNoti
     })();
 
     match result {
-        Ok(response) => response,
+        Ok(response) => Ok(response),
         Err(error) => {
-            let _ = env.throw_new("java/lang/IllegalStateException", error);
-            std::ptr::null_mut()
+            env.throw_new(jni_str!("java/lang/IllegalStateException"), JNIString::new(error))?;
+            Ok(std::ptr::null_mut())
         }
     }
+    }).resolve::<ThrowRuntimeExAndDefault>()
 }
 
 fn apply_notification_action(request: NotificationActionRequest) -> crate::error::Result<String> {
