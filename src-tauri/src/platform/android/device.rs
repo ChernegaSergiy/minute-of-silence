@@ -1,8 +1,8 @@
 //! JNI transport for Android ceremony operations that do not require Tauri.
 
 use crate::error::{AppError, Result};
-use jni::objects::{JObject, JString};
 use jni::errors::ThrowRuntimeExAndDefault;
+use jni::objects::{JObject, JString};
 use jni::refs::Global;
 use jni::strings::JNIString;
 use jni::vm::JavaVM;
@@ -48,10 +48,14 @@ extern "system" fn Java_ua_pp_khvylyna_MinuteOfSilence_CeremonyDevice_connectNat
 ) {
     env.with_env(|env| -> jni::errors::Result<()> {
         if let Err(error) = connect(env, &host, &directory, &language) {
-            env.throw_new(jni_str!("java/lang/IllegalStateException"), JNIString::new(error.to_string()))?;
+            env.throw_new(
+                jni_str!("java/lang/IllegalStateException"),
+                JNIString::new(error.to_string()),
+            )?;
         }
         Ok(())
-    }).resolve::<ThrowRuntimeExAndDefault>();
+    })
+    .resolve::<ThrowRuntimeExAndDefault>();
 }
 
 pub(super) fn data_dir() -> Option<&'static Path> {
@@ -70,19 +74,22 @@ pub fn call<T: DeserializeOwned>(command: &str, payload: impl Serialize) -> Resu
     let failure =
         |error| AppError::Platform(format!("Android command `{command}` failed: {error}"));
     let payload = serde_json::to_string(&payload)?;
-    let response = device.jvm.attach_current_thread_for_scope(|env| -> jni::errors::Result<String> {
-        let command = env.new_string(command)?;
-        let payload = env.new_string(payload)?;
-        let response = env
-            .call_method(
-                device.host.as_obj(),
-                jni_str!("callFromNative"),
-                jni_sig!("(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;"),
-                &[JValue::Object(&command), JValue::Object(&payload)],
-            )?
-            .l()?;
-        let response = JString::cast_local(env, response)?;
-        response.try_to_string(env)
-    });
+    let response =
+        device
+            .jvm
+            .attach_current_thread_for_scope(|env| -> jni::errors::Result<String> {
+                let command = env.new_string(command)?;
+                let payload = env.new_string(payload)?;
+                let response = env
+                    .call_method(
+                        device.host.as_obj(),
+                        jni_str!("callFromNative"),
+                        jni_sig!("(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;"),
+                        &[JValue::Object(&command), JValue::Object(&payload)],
+                    )?
+                    .l()?;
+                let response = JString::cast_local(env, response)?;
+                response.try_to_string(env)
+            });
     Ok(serde_json::from_str(&response.map_err(failure)?)?)
 }
