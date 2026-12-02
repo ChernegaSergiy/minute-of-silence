@@ -50,10 +50,7 @@ impl SessionSecret {
     }
 
     /// Encrypts the confirmation message with a fresh nonce and purpose-specific key.
-    pub fn seal_confirm<R: Rng + CryptoRng>(
-        &self,
-        rng: &mut R,
-    ) -> Result<Vec<u8>, ProtocolError> {
+    pub fn seal_confirm<R: Rng + CryptoRng>(&self, rng: &mut R) -> Result<Vec<u8>, ProtocolError> {
         self.seal(AAD_CONFIRM, CONFIRM_PLAINTEXT, rng)
     }
 

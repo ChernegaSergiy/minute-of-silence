@@ -22,9 +22,7 @@ pub fn is_valid_code(code: &str) -> bool {
 }
 
 /// Generates an unbiased six-digit code with the supplied CSPRNG.
-pub fn generate_code<R: Rng + CryptoRng>(
-    rng: &mut R,
-) -> Result<Zeroizing<String>, ProtocolError> {
+pub fn generate_code<R: Rng + CryptoRng>(rng: &mut R) -> Result<Zeroizing<String>, ProtocolError> {
     const CODE_SPACE: u32 = 1_000_000;
     const LIMIT: u32 = u32::MAX - (u32::MAX % CODE_SPACE);
     loop {
