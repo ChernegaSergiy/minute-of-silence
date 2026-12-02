@@ -1,7 +1,7 @@
 diff --git a/src-tauri/gen/android/app/src/main/AndroidManifest.xml b/src-tauri/gen/android/app/src/main/AndroidManifest.xml
 --- a/src-tauri/gen/android/app/src/main/AndroidManifest.xml
 +++ b/src-tauri/gen/android/app/src/main/AndroidManifest.xml
-@@ -8,9 +8,19 @@
+@@ -8,9 +8,18 @@
 +    <!-- minute-of-silence-ceremony:permissions -->
 +    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 +    <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -9,8 +9,7 @@ diff --git a/src-tauri/gen/android/app/src/main/AndroidManifest.xml b/src-tauri/
 +    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 +    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
 +    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
-+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
-+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
++    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 +
      <application
          android:icon="@mipmap/ic_launcher"
@@ -21,7 +20,7 @@ diff --git a/src-tauri/gen/android/app/src/main/AndroidManifest.xml b/src-tauri/
              android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode"
              android:launchMode="singleTask"
              android:label="@string/main_activity_title"
-@@ -33,5 +43,35 @@
+@@ -33,5 +42,36 @@
              android:name="android.support.FILE_PROVIDER_PATHS"
              android:resource="@xml/file_paths" />
          </provider>
@@ -32,6 +31,7 @@ diff --git a/src-tauri/gen/android/app/src/main/AndroidManifest.xml b/src-tauri/
 +            <intent-filter>
 +                <action android:name="android.intent.action.TIME_SET" />
 +                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
++                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
 +            </intent-filter>
 +        </receiver>
 +

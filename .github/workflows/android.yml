@@ -93,6 +93,10 @@ jobs:
         if: github.event_name != 'pull_request'
         run: npm run tauri -- android build --ci --split-per-abi --apk
 
+      - name: Build release AAB
+        if: github.event_name != 'pull_request'
+        run: npm run tauri -- android build --ci --aab
+
       - name: Run Android unit tests
         run: ./gradlew :app:testUniversalDebugUnitTest
         working-directory: src-tauri/gen/android
@@ -103,3 +107,13 @@ jobs:
         with:
           name: minute-of-silence-android-apks
           path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+
+      - name: Upload AAB artifact
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v7
+        with:
+          name: minute-of-silence-android-aab
+          path: |
+            src-tauri/gen/android/app/build/outputs/bundle/universalRelease/*.aab
+            src-tauri/gen/android/app/build/outputs/mapping/universalRelease/mapping.txt
+          if-no-files-found: error
