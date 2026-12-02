@@ -8,7 +8,7 @@ Docs: `README.md` (features, build), `docs/architecture.md` (design + ceremony d
 
 ## Commands
 
-Run from the repo root unless noted. Node 20+/22, Rust 1.85+ (edition 2024).
+Run from the repo root unless noted. Node 20+/22, Rust 1.92+ (edition 2024).
 
 ```bash
 npm ci                       # install frontend deps
