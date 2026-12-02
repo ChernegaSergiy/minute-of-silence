@@ -3,7 +3,7 @@
 use alloc::{string::ToString, vec, vec::Vec};
 use std::io;
 
-use rand::rngs::OsRng;
+use crate::random::SecureRng;
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::TcpStream,
@@ -94,16 +94,17 @@ pub async fn send(stream: &mut TcpStream, code: &str, payload: &[u8]) -> io::Res
     }
     let limit = negotiated_limit(&answer.1, MAX_PAYLOAD).map_err(io_error)?;
 
-    let (sender, request) = SenderExchange::start(code, limit, &mut OsRng).map_err(io_error)?;
+    let mut rng = SecureRng::new().map_err(io_error)?;
+    let (sender, request) = SenderExchange::start(code, limit, &mut rng).map_err(io_error)?;
     write_frame(stream, FrameKind::PakeInit, &request).await?;
     let response = read_expected(stream, FrameKind::PakeResponse, limit)
         .await
         .map_err(io_error)?;
     let secret = sender.finish(code, &response).map_err(io_error)?;
-    let confirm = secret.seal_confirm(&mut OsRng).map_err(io_error)?;
+    let confirm = secret.seal_confirm(&mut rng).map_err(io_error)?;
     write_frame(stream, FrameKind::Confirm, &confirm).await?;
 
-    let ciphertext = secret.seal_data(payload, &mut OsRng).map_err(io_error)?;
+    let ciphertext = secret.seal_data(payload, &mut rng).map_err(io_error)?;
     write_frame(stream, FrameKind::Data, &ciphertext).await?;
 
     let ack = read_expected(stream, FrameKind::Ack, limit)
@@ -138,7 +139,12 @@ pub async fn receive(
     let (attempt, response) = {
         let mut guard = window.lock().map_err(io_error)?;
         guard
-            .start(&request, now_ms(), limit, &mut OsRng)
+            .start(
+                &request,
+                now_ms(),
+                limit,
+                &mut SecureRng::new().map_err(io_error)?,
+            )
             .map_err(io_error)?
     };
     write_frame(stream, FrameKind::PakeResponse, &response).await?;
@@ -165,7 +171,9 @@ pub async fn respond(
     secret: SessionSecret,
     accepted: bool,
 ) -> io::Result<()> {
-    let ciphertext = secret.seal_ack(accepted, &mut OsRng).map_err(io_error)?;
+    let ciphertext = secret
+        .seal_ack(accepted, &mut SecureRng::new().map_err(io_error)?)
+        .map_err(io_error)?;
     write_frame(stream, FrameKind::Ack, &ciphertext).await
 }
 
@@ -178,7 +186,8 @@ mod tests {
 
     fn test_window() -> Arc<Mutex<PairingWindow>> {
         Arc::new(Mutex::new(
-            PairingWindow::new(now_ms(), &mut OsRng).expect("window"),
+            PairingWindow::new(now_ms(), &mut SecureRng::new().expect("system entropy"))
+                .expect("window"),
         ))
     }
 

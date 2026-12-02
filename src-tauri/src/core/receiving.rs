@@ -2,8 +2,8 @@
 
 use std::sync::{Arc, Mutex as StdMutex};
 
+use khvylyna_pairing::random::SecureRng;
 use khvylyna_pairing::{now_ms, window::PairingWindow};
-use rand::rngs::OsRng;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 use tokio::sync::{Mutex, watch};
@@ -66,14 +66,12 @@ impl ReceivingState {
                 return Ok(true);
             }
             current.take();
-            let pairing = tokio::task::spawn_blocking(|| PairingWindow::new(now_ms(), &mut OsRng))
-                .await
-                .map_err(|error| {
-                    crate::AppError::Platform(format!("Pairing setup failed: {error}"))
-                })?
-                .map_err(|error| {
-                    crate::AppError::Platform(format!("Pairing setup failed: {error}"))
-                })?;
+            let pairing = tokio::task::spawn_blocking(|| {
+                PairingWindow::new(now_ms(), &mut SecureRng::new()?)
+            })
+            .await
+            .map_err(|error| crate::AppError::Platform(format!("Pairing setup failed: {error}")))?
+            .map_err(|error| crate::AppError::Platform(format!("Pairing setup failed: {error}")))?;
             let pairing = Arc::new(StdMutex::new(pairing));
             let listener = peer_sync::bind_listener().await?;
             let responder = mdns::prepare_responder()?;
