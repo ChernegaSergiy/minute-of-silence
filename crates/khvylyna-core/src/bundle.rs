@@ -42,11 +42,16 @@ pub struct ImportedBundle {
 
 /// Settings fields that hold device-local state and are never written to an export.
 #[cfg(feature = "std")]
-const EXPORT_EXCLUDED_SETTINGS_FIELDS: [&str; 2] = ["lastShownNearbyDateId", "skipDate"];
+const EXPORT_EXCLUDED_SETTINGS_FIELDS: [&str; 4] = [
+    "lastShownNearbyDateId",
+    "skipDate",
+    "headphoneVolumeEnabled",
+    "headphoneVolume",
+];
 
 /// Serialize an [`ExportBundle`] to a formatted JSON string.
 ///
-/// Device-local settings (`lastShownNearbyDateId`, `skipDate`) are left out of the
+/// Device-local state and Android headphone volume settings are left out of the
 /// output, so an export only carries what makes sense on another device.
 #[cfg(feature = "std")]
 pub fn export_bundle_to_json(bundle: &ExportBundle) -> Result<String, serde_json::Error> {

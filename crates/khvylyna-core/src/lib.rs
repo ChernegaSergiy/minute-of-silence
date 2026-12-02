@@ -143,6 +143,8 @@ mod tests {
             settings: Settings {
                 last_shown_nearby_date_id: Some("abc123".into()),
                 skip_date: chrono::NaiveDate::from_ymd_opt(2026, 10, 15),
+                headphone_volume_enabled: true,
+                headphone_volume: 25,
                 ..Settings::default()
             },
             personal_dates: alloc::vec::Vec::new(),
@@ -150,12 +152,29 @@ mod tests {
         let json = export_bundle_to_json(&bundle).expect("serialization failed");
         assert!(!json.contains("lastShownNearbyDateId"));
         assert!(!json.contains("skipDate"));
+        assert!(!json.contains("headphoneVolumeEnabled"));
+        assert!(!json.contains("headphoneVolume"));
         assert!(json.contains("\"volume\""));
 
         // The excluded fields fall back to their defaults on import.
         let imported = import_bundle_from_json(&json).expect("import failed");
         assert_eq!(imported.settings.last_shown_nearby_date_id, None);
         assert_eq!(imported.settings.skip_date, None);
+        assert!(!imported.settings.headphone_volume_enabled);
+        assert_eq!(imported.settings.headphone_volume, 50);
+    }
+
+    #[test]
+    fn headphone_settings_default_safely_and_validate_boundaries() {
+        let mut settings: Settings = serde_json::from_str("{}").expect("legacy settings");
+        assert!(!settings.headphone_volume_enabled);
+        assert_eq!(settings.headphone_volume, 50);
+        for volume in [0, 100] {
+            settings.headphone_volume = volume;
+            assert!(settings.validate().is_ok());
+        }
+        settings.headphone_volume = 101;
+        assert!(settings.validate().is_err());
     }
 
     #[cfg(feature = "std")]
