@@ -24,6 +24,7 @@ class HeadphoneVolumePolicyTest {
   @Test
   fun speakersAndAmbiguousBluetoothUseNormalGain() {
     listOf(
+      AudioDeviceInfo.TYPE_BUILTIN_EARPIECE,
       AudioDeviceInfo.TYPE_BUILTIN_SPEAKER,
       AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
       AudioDeviceInfo.TYPE_USB_DEVICE,
@@ -35,6 +36,31 @@ class HeadphoneVolumePolicyTest {
   fun unknownRouteNeverStartsLouderThanEitherSetting() {
     assertGain(0.25f, 0.8f, 0.25f, null)
     assertGain(0.2f, 0.2f, 0.9f, emptyList())
+  }
+
+  @Test
+  fun unrecognizedOutputTypesUseTheLowerConfiguredGain() {
+    listOf(AudioDeviceInfo.TYPE_UNKNOWN, -1, Int.MAX_VALUE).forEach { type ->
+      assertGain(0.14f, 0.8f, 0.14f, listOf(type))
+      assertGain(0.2f, 0.2f, 1f, listOf(type))
+      assertGain(0f, 0.8f, 0f, listOf(type))
+    }
+  }
+
+  @Test
+  fun unrecognizedOutputMakesAMixedRouteConservative() {
+    assertGain(0.14f, 0.8f, 0.14f, listOf(
+      AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, AudioDeviceInfo.TYPE_UNKNOWN
+    ))
+    assertGain(0.2f, 0.2f, 1f, listOf(
+      AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_UNKNOWN
+    ))
+  }
+
+  @Test
+  fun disabledSettingPreservesNormalGainForUnrecognizedOutputs() {
+    assertGain(0.8f, 0.8f, null, listOf(AudioDeviceInfo.TYPE_UNKNOWN))
+    assertGain(0.8f, 0.8f, null, listOf(Int.MAX_VALUE))
   }
 
   @Test
