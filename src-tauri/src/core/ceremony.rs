@@ -178,10 +178,11 @@ impl CeremonyManager {
         #[cfg(desktop)]
         if should_pause_players
             && let Ok(players) = self.platform.pause_media().await
-                && should_resume_players {
-                    let mut lock = PAUSED_PLAYERS.lock().unwrap();
-                    *lock = players;
-                }
+            && should_resume_players
+        {
+            let mut lock = PAUSED_PLAYERS.lock().unwrap();
+            *lock = players;
+        }
 
         // 4. Handle Volume and Mute (skip when nothing is played)
         let plays_audio = khvylyna_core::voices::effective_blocks(&blocks, announcement_voice)
@@ -190,10 +191,11 @@ impl CeremonyManager {
         if auto_unmute && plays_audio {
             // Save mute state and unmute if necessary
             if let Ok(muted) = self.platform.is_muted()
-                && muted {
-                    *WAS_MUTED.lock().unwrap() = Some(true);
-                    let _ = self.platform.set_mute(false);
-                }
+                && muted
+            {
+                *WAS_MUTED.lock().unwrap() = Some(true);
+                let _ = self.platform.set_mute(false);
+            }
         }
 
         if volume_priority && plays_audio {
@@ -348,9 +350,10 @@ impl CeremonyManager {
             if has_skip_date
                 && let Err(e) = state.update_settings(|s| {
                     s.skip_date = None;
-                }) {
-                    log::warn!("Failed to clear skip_date: {e}");
-                }
+                })
+            {
+                log::warn!("Failed to clear skip_date: {e}");
+            }
         }
 
         {

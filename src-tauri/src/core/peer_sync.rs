@@ -257,10 +257,9 @@ async fn handle_connection(
         Err(_) => false,
     };
 
-    if accepted
-        && let Err(error) = app.emit(INCOMING_SETTINGS_EVENT, ()) {
-            log::error!("Failed to emit incoming settings offer: {error}");
-        }
+    if accepted && let Err(error) = app.emit(INCOMING_SETTINGS_EVENT, ()) {
+        log::error!("Failed to emit incoming settings offer: {error}");
+    }
 
     match time::timeout(
         TRANSFER_TIMEOUT,
