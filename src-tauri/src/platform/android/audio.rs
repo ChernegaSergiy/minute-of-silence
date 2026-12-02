@@ -1,10 +1,13 @@
 //! Commands of the native audio player.
 
 use super::device;
-use crate::error::Result;
+use crate::error::{AppError, Result};
 use serde::Deserialize;
 use serde_json::json;
+use std::sync::Mutex;
 use std::time::Duration;
+
+static VOLUME_COMMAND_LOCK: Mutex<()> = Mutex::new(());
 
 #[derive(Deserialize)]
 struct IdleResponse {
@@ -21,6 +24,9 @@ struct DurationResponse {
 ///
 /// `volume` is the player gain from 0.0 to 1.0.
 pub fn enqueue(name: &str, volume: f32) -> Result<()> {
+    let _volume_guard = VOLUME_COMMAND_LOCK
+        .lock()
+        .map_err(|_| AppError::Platform("Android audio volume lock is unavailable".into()))?;
     let settings = device::data_dir()
         .map(|directory| {
             crate::core::settings::read_store_settings(&directory.join("settings.json"))
@@ -49,6 +55,9 @@ pub fn enqueue(name: &str, volume: f32) -> Result<()> {
 
 /// Applies persisted volume settings to the native player without restarting playback.
 pub fn update_volume(settings: &crate::Settings) -> Result<()> {
+    let _volume_guard = VOLUME_COMMAND_LOCK
+        .lock()
+        .map_err(|_| AppError::Platform("Android audio volume lock is unavailable".into()))?;
     let headphone_volume = settings
         .headphone_volume_enabled
         .then(|| f32::from(settings.headphone_volume.min(100)) / 100.0);
