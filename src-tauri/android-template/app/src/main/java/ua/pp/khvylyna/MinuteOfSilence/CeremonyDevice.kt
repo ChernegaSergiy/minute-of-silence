@@ -58,6 +58,10 @@ class CeremonyDevice private constructor(private val context: Context) {
         args.getDouble("volume").toFloat(),
         if (args.isNull("headphoneVolume")) null else args.getDouble("headphoneVolume").toFloat()
       )
+      "updateAudioVolume" -> audioPlayer.updateVolume(
+        args.getDouble("volume").toFloat(),
+        if (args.isNull("headphoneVolume")) null else args.getDouble("headphoneVolume").toFloat()
+      )
       "isAudioIdle" -> result.put("idle", audioPlayer.isIdle())
       "stopAudio" -> audioPlayer.stop()
       "getAudioDuration" -> result.put("durationMs", audioPlayer.durationMs(args.getString("name")))
