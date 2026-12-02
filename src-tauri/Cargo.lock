@@ -2683,8 +2683,9 @@ dependencies = [
  "hkdf",
  "pake-cpace-embedded",
  "rand",
+ "rand_core 0.10.1",
  "rand_core 0.6.4",
- "sha2 0.11.0",
+ "sha2 0.11.1",
  "tokio",
  "zeroize",
 ]
@@ -3507,7 +3508,7 @@ checksum = "9529bb9bdc775a613a76868ac41ea8d3422d7df3168107c468822517bea770bc"
 dependencies = [
  "curve25519-dalek",
  "rand_core 0.6.4",
- "sha2 0.11.0",
+ "sha2 0.11.1",
 ]
 
 [[package]]
@@ -4527,9 +4528,9 @@ dependencies = [
 
 [[package]]
 name = "sha2"
-version = "0.11.0"
+version = "0.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "446ba717509524cb3f22f17ecc096f10f4822d76ab5c0b9822c5f9c284e825f4"
+checksum = "47d7069beb7d6ac7b9acd1039986e73443f24234f41074da099d6f994ac9ad19"
 dependencies = [
  "cfg-if",
  "cpufeatures 0.3.1",
@@ -5150,7 +5151,7 @@ dependencies = [
  "semver",
  "serde",
  "serde_json",
- "sha2 0.11.0",
+ "sha2 0.11.1",
  "syn 2.0.117",
  "tauri-utils",
  "thiserror 2.0.21",

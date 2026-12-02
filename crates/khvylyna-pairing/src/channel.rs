@@ -6,7 +6,7 @@ use aes_gcm::{
 };
 use alloc::vec::Vec;
 use hkdf::Hkdf;
-use rand_core::{CryptoRng, RngCore};
+use rand_core::{CryptoRng, Rng};
 use sha2::Sha256;
 use zeroize::Zeroizing;
 
@@ -50,15 +50,12 @@ impl SessionSecret {
     }
 
     /// Encrypts the confirmation message with a fresh nonce and purpose-specific key.
-    pub fn seal_confirm<R: RngCore + CryptoRng>(
-        &self,
-        rng: &mut R,
-    ) -> Result<Vec<u8>, ProtocolError> {
+    pub fn seal_confirm<R: Rng + CryptoRng>(&self, rng: &mut R) -> Result<Vec<u8>, ProtocolError> {
         self.seal(AAD_CONFIRM, CONFIRM_PLAINTEXT, rng)
     }
 
     /// Encrypts a settings payload with a fresh nonce and purpose-specific key.
-    pub fn seal_data<R: RngCore + CryptoRng>(
+    pub fn seal_data<R: Rng + CryptoRng>(
         &self,
         payload: &[u8],
         rng: &mut R,
@@ -67,7 +64,7 @@ impl SessionSecret {
     }
 
     /// Encrypts an accept/reject result with a fresh nonce and purpose-specific key.
-    pub fn seal_ack<R: RngCore + CryptoRng>(
+    pub fn seal_ack<R: Rng + CryptoRng>(
         &self,
         accepted: bool,
         rng: &mut R,
@@ -101,7 +98,7 @@ impl SessionSecret {
         }
     }
 
-    fn seal<R: RngCore + CryptoRng>(
+    fn seal<R: Rng + CryptoRng>(
         &self,
         label: &[u8],
         plaintext: &[u8],
@@ -157,43 +154,46 @@ mod tests {
 
     struct TestRng(u8);
 
-    impl RngCore for TestRng {
-        fn next_u32(&mut self) -> u32 {
-            u32::from_le_bytes([
-                self.0,
-                self.0.wrapping_add(1),
-                self.0.wrapping_add(2),
-                self.0.wrapping_add(3),
-            ])
+    impl rand_core::TryRng for TestRng {
+        type Error = core::convert::Infallible;
+
+        fn try_next_u32(&mut self) -> Result<u32, Self::Error> {
+            Ok({
+                u32::from_le_bytes([
+                    self.0,
+                    self.0.wrapping_add(1),
+                    self.0.wrapping_add(2),
+                    self.0.wrapping_add(3),
+                ])
+            })
         }
 
-        fn next_u64(&mut self) -> u64 {
-            u64::from_le_bytes([
-                self.0,
-                self.0.wrapping_add(1),
-                self.0.wrapping_add(2),
-                self.0.wrapping_add(3),
-                self.0.wrapping_add(4),
-                self.0.wrapping_add(5),
-                self.0.wrapping_add(6),
-                self.0.wrapping_add(7),
-            ])
+        fn try_next_u64(&mut self) -> Result<u64, Self::Error> {
+            Ok({
+                u64::from_le_bytes([
+                    self.0,
+                    self.0.wrapping_add(1),
+                    self.0.wrapping_add(2),
+                    self.0.wrapping_add(3),
+                    self.0.wrapping_add(4),
+                    self.0.wrapping_add(5),
+                    self.0.wrapping_add(6),
+                    self.0.wrapping_add(7),
+                ])
+            })
         }
 
-        fn fill_bytes(&mut self, dest: &mut [u8]) {
+        fn try_fill_bytes(&mut self, dest: &mut [u8]) -> Result<(), Self::Error> {
             for byte in dest {
                 *byte = self.0;
                 self.0 = self.0.wrapping_add(1);
             }
-        }
 
-        fn try_fill_bytes(&mut self, dest: &mut [u8]) -> Result<(), rand_core::Error> {
-            self.fill_bytes(dest);
             Ok(())
         }
     }
 
-    impl CryptoRng for TestRng {}
+    impl rand_core::TryCryptoRng for TestRng {}
 
     #[test]
     fn each_direction_and_purpose_uses_a_distinct_key() {
