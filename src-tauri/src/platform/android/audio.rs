@@ -7,7 +7,8 @@ use serde_json::json;
 use std::sync::Mutex;
 use std::time::Duration;
 
-static VOLUME_COMMAND_LOCK: Mutex<()> = Mutex::new(());
+/// Serializes volume updates with enqueue's settings read and native command.
+pub(super) static VOLUME_COMMAND_LOCK: Mutex<()> = Mutex::new(());
 
 #[derive(Deserialize)]
 struct IdleResponse {
