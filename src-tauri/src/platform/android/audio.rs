@@ -21,7 +21,21 @@ struct DurationResponse {
 ///
 /// `volume` is the player gain from 0.0 to 1.0.
 pub fn enqueue(name: &str, volume: f32) -> Result<()> {
-    device::call("enqueueAudio", json!({ "name": name, "volume": volume }))
+    let settings = device::data_dir()
+        .map(|directory| crate::core::settings::read_store_settings(&directory.join("settings.json")))
+        .transpose()
+        .unwrap_or_else(|error| {
+            log::warn!("Failed to read headphone volume settings: {error}");
+            None
+        });
+    let headphone_volume = settings
+        .filter(|settings| settings.headphone_volume_enabled)
+        .map(|settings| f32::from(settings.headphone_volume.min(100)) / 100.0);
+    device::call("enqueueAudio", json!({
+        "name": name,
+        "volume": volume,
+        "headphoneVolume": headphone_volume,
+    }))
 }
 
 /// Returns true when nothing plays and nothing is queued.

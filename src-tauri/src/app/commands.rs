@@ -149,6 +149,8 @@ pub fn import_settings(
             // commands and the last shown nearby date by the overlay.
             imported_settings.skip_date = current.skip_date;
             imported_settings.last_shown_nearby_date_id = current.last_shown_nearby_date_id.clone();
+            imported_settings.headphone_volume_enabled = current.headphone_volume_enabled;
+            imported_settings.headphone_volume = current.headphone_volume;
             *current = imported_settings.clone();
         },
         imported.personal_dates.as_deref(),
