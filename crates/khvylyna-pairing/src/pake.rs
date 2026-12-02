@@ -2,7 +2,7 @@
 
 use alloc::{format, string::String, vec::Vec};
 use pake_cpace_embedded::{CPace, STEP1_PACKET_BYTES, STEP2_PACKET_BYTES, Step1Out};
-use rand_core::{CryptoRng, RngCore};
+use rand_core::{CryptoRng, Rng};
 use zeroize::Zeroizing;
 
 use crate::{ProtocolError, channel::SessionSecret};
@@ -22,7 +22,7 @@ pub fn is_valid_code(code: &str) -> bool {
 }
 
 /// Generates an unbiased six-digit code with the supplied CSPRNG.
-pub fn generate_code<R: RngCore + CryptoRng>(
+pub fn generate_code<R: Rng + CryptoRng>(
     rng: &mut R,
 ) -> Result<Zeroizing<String>, ProtocolError> {
     const CODE_SPACE: u32 = 1_000_000;
@@ -38,6 +38,29 @@ pub fn generate_code<R: RngCore + CryptoRng>(
     }
 }
 
+struct CpaceRng<'rng, Generator>(&'rng mut Generator);
+
+impl<Generator: CryptoRng> rand_core_06::RngCore for CpaceRng<'_, Generator> {
+    fn next_u32(&mut self) -> u32 {
+        self.0.next_u32()
+    }
+
+    fn next_u64(&mut self) -> u64 {
+        self.0.next_u64()
+    }
+
+    fn fill_bytes(&mut self, destination: &mut [u8]) {
+        self.0.fill_bytes(destination);
+    }
+
+    fn try_fill_bytes(&mut self, destination: &mut [u8]) -> Result<(), rand_core_06::Error> {
+        self.0.fill_bytes(destination);
+        Ok(())
+    }
+}
+
+impl<Generator: CryptoRng> rand_core_06::CryptoRng for CpaceRng<'_, Generator> {}
+
 fn additional_data(max_payload: u16) -> [u8; 2] {
     max_payload.to_be_bytes()
 }
@@ -50,7 +73,7 @@ pub struct SenderExchange {
 
 impl SenderExchange {
     /// Starts an exchange using the code displayed by the receiver.
-    pub fn start<R: RngCore + CryptoRng>(
+    pub fn start<R: Rng + CryptoRng>(
         code: &str,
         max_payload: u16,
         rng: &mut R,
@@ -67,7 +90,7 @@ impl SenderExchange {
             ID_INITIATOR,
             ID_RESPONDER,
             Some(ad.as_slice()),
-            rng,
+            &mut CpaceRng(rng),
         )
         .map_err(|_| ProtocolError::ChannelFailed)?;
         let packet = exchange.packet().to_vec();
@@ -123,7 +146,7 @@ impl ConfirmedAttempt {
 }
 
 /// Responds to an initiator packet using the receiver's displayed code.
-pub fn receiver_response<R: RngCore + CryptoRng>(
+pub fn receiver_response<R: Rng + CryptoRng>(
     code: &str,
     request: &[u8],
     max_payload: u16,
@@ -145,7 +168,7 @@ pub fn receiver_response<R: RngCore + CryptoRng>(
         ID_INITIATOR,
         ID_RESPONDER,
         Some(ad.as_slice()),
-        rng,
+        &mut CpaceRng(rng),
     )
     .map_err(|_| ProtocolError::AuthenticationFailed)?;
     let keys = exchange.shared_keys();
@@ -174,20 +197,26 @@ mod tests {
         }
     }
 
-    impl RngCore for TestRng {
-        fn next_u32(&mut self) -> u32 {
-            let mut bytes = [0u8; 4];
-            self.fill_bytes(&mut bytes);
-            u32::from_le_bytes(bytes)
+    impl rand_core::TryRng for TestRng {
+        type Error = core::convert::Infallible;
+
+        fn try_next_u32(&mut self) -> Result<u32, Self::Error> {
+            Ok({
+                let mut bytes = [0u8; 4];
+                self.fill_bytes(&mut bytes);
+                u32::from_le_bytes(bytes)
+            })
         }
 
-        fn next_u64(&mut self) -> u64 {
-            let mut bytes = [0u8; 8];
-            self.fill_bytes(&mut bytes);
-            u64::from_le_bytes(bytes)
+        fn try_next_u64(&mut self) -> Result<u64, Self::Error> {
+            Ok({
+                let mut bytes = [0u8; 8];
+                self.fill_bytes(&mut bytes);
+                u64::from_le_bytes(bytes)
+            })
         }
 
-        fn fill_bytes(&mut self, dest: &mut [u8]) {
+        fn try_fill_bytes(&mut self, dest: &mut [u8]) -> Result<(), Self::Error> {
             for byte in dest {
                 *byte = self
                     .bytes
@@ -196,15 +225,12 @@ mod tests {
                     .unwrap_or(self.cursor as u8);
                 self.cursor += 1;
             }
-        }
 
-        fn try_fill_bytes(&mut self, dest: &mut [u8]) -> Result<(), rand_core::Error> {
-            self.fill_bytes(dest);
             Ok(())
         }
     }
 
-    impl CryptoRng for TestRng {}
+    impl rand_core::TryCryptoRng for TestRng {}
 
     fn exchange(code: &str, expected_code: &str) -> Result<SessionSecret, ProtocolError> {
         let (sender, request) = SenderExchange::start(code, 4096, &mut TestRng::new(&[1; 128]))?;

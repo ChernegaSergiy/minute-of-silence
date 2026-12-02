@@ -1,10 +1,9 @@
-//! Compatibility with the rand_core 0.6 traits required by CPace.
+//! Cryptographic randomness for authenticated pairing.
 
 use rand::{
     Rng, SeedableRng,
     rngs::{StdRng, SysRng},
 };
-use rand_core::{CryptoRng, RngCore};
 
 /// Cryptographic generator seeded from the operating system using rand 0.10.
 pub struct SecureRng(StdRng);
@@ -18,23 +17,22 @@ impl SecureRng {
     }
 }
 
-impl RngCore for SecureRng {
-    fn next_u32(&mut self) -> u32 {
-        self.0.next_u32()
+impl rand_core::TryRng for SecureRng {
+    type Error = core::convert::Infallible;
+
+    fn try_next_u32(&mut self) -> Result<u32, Self::Error> {
+        Ok(self.0.next_u32())
     }
 
-    fn next_u64(&mut self) -> u64 {
-        self.0.next_u64()
+    fn try_next_u64(&mut self) -> Result<u64, Self::Error> {
+        Ok(self.0.next_u64())
     }
 
-    fn fill_bytes(&mut self, destination: &mut [u8]) {
+    fn try_fill_bytes(&mut self, destination: &mut [u8]) -> Result<(), Self::Error> {
         self.0.fill_bytes(destination);
-    }
 
-    fn try_fill_bytes(&mut self, destination: &mut [u8]) -> Result<(), rand_core::Error> {
-        self.fill_bytes(destination);
         Ok(())
     }
 }
 
-impl CryptoRng for SecureRng {}
+impl rand_core::TryCryptoRng for SecureRng {}

@@ -2,7 +2,7 @@ use khvylyna_pairing::{
     pake::{SenderExchange, receiver_response},
     protocol,
 };
-use rand_core::{CryptoRng, RngCore};
+use rand_core::{CryptoRng, Rng};
 use serde::Deserialize;
 
 #[derive(Debug, Deserialize)]
@@ -42,42 +42,45 @@ impl FixedRng {
     }
 }
 
-impl RngCore for FixedRng {
-    fn next_u32(&mut self) -> u32 {
-        u32::from_le_bytes([
-            self.next_byte(),
-            self.next_byte(),
-            self.next_byte(),
-            self.next_byte(),
-        ])
+impl rand_core::TryRng for FixedRng {
+    type Error = core::convert::Infallible;
+
+    fn try_next_u32(&mut self) -> Result<u32, Self::Error> {
+        Ok({
+            u32::from_le_bytes([
+                self.next_byte(),
+                self.next_byte(),
+                self.next_byte(),
+                self.next_byte(),
+            ])
+        })
     }
 
-    fn next_u64(&mut self) -> u64 {
-        u64::from_le_bytes([
-            self.next_byte(),
-            self.next_byte(),
-            self.next_byte(),
-            self.next_byte(),
-            self.next_byte(),
-            self.next_byte(),
-            self.next_byte(),
-            self.next_byte(),
-        ])
+    fn try_next_u64(&mut self) -> Result<u64, Self::Error> {
+        Ok({
+            u64::from_le_bytes([
+                self.next_byte(),
+                self.next_byte(),
+                self.next_byte(),
+                self.next_byte(),
+                self.next_byte(),
+                self.next_byte(),
+                self.next_byte(),
+                self.next_byte(),
+            ])
+        })
     }
 
-    fn fill_bytes(&mut self, dest: &mut [u8]) {
+    fn try_fill_bytes(&mut self, dest: &mut [u8]) -> Result<(), Self::Error> {
         for byte in dest {
             *byte = self.next_byte();
         }
-    }
 
-    fn try_fill_bytes(&mut self, dest: &mut [u8]) -> Result<(), rand_core::Error> {
-        self.fill_bytes(dest);
         Ok(())
     }
 }
 
-impl CryptoRng for FixedRng {}
+impl rand_core::TryCryptoRng for FixedRng {}
 
 #[test]
 fn desktop_matches_shared_pairing_vectors() {

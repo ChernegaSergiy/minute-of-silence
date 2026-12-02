@@ -1,7 +1,7 @@
 //! Short-lived, single-use receiver pairing window with online-attempt limits.
 
 use alloc::{string::String, vec::Vec};
-use rand_core::{CryptoRng, RngCore};
+use rand_core::{CryptoRng, Rng};
 use zeroize::Zeroizing;
 
 use crate::{
@@ -24,7 +24,7 @@ pub struct PairingWindow {
 
 impl PairingWindow {
     /// Creates a fresh code that expires two minutes after `now_ms`.
-    pub fn new<R: RngCore + CryptoRng>(now_ms: u64, rng: &mut R) -> Result<Self, ProtocolError> {
+    pub fn new<R: Rng + CryptoRng>(now_ms: u64, rng: &mut R) -> Result<Self, ProtocolError> {
         let code = generate_code(rng)?;
         Ok(Self {
             code,
@@ -50,7 +50,7 @@ impl PairingWindow {
     }
 
     /// Consumes one attempt and responds to the sender's CPace packet.
-    pub fn start<R: RngCore + CryptoRng>(
+    pub fn start<R: Rng + CryptoRng>(
         &mut self,
         request: &[u8],
         now_ms: u64,
@@ -87,32 +87,30 @@ mod tests {
     use super::*;
     use crate::pake::SenderExchange;
     use alloc::string::ToString;
-    use rand_core::{CryptoRng, RngCore};
 
     struct TestRng(u8);
 
-    impl RngCore for TestRng {
-        fn next_u32(&mut self) -> u32 {
-            u32::from_le_bytes([self.0, self.0, self.0, self.0])
+    impl rand_core::TryRng for TestRng {
+        type Error = core::convert::Infallible;
+
+        fn try_next_u32(&mut self) -> Result<u32, Self::Error> {
+            Ok(u32::from_le_bytes([self.0, self.0, self.0, self.0]))
         }
 
-        fn next_u64(&mut self) -> u64 {
-            u64::from_le_bytes([self.0; 8])
+        fn try_next_u64(&mut self) -> Result<u64, Self::Error> {
+            Ok(u64::from_le_bytes([self.0; 8]))
         }
 
-        fn fill_bytes(&mut self, dest: &mut [u8]) {
+        fn try_fill_bytes(&mut self, dest: &mut [u8]) -> Result<(), Self::Error> {
             for byte in dest {
                 *byte = self.0;
             }
-        }
 
-        fn try_fill_bytes(&mut self, dest: &mut [u8]) -> Result<(), rand_core::Error> {
-            self.fill_bytes(dest);
             Ok(())
         }
     }
 
-    impl CryptoRng for TestRng {}
+    impl rand_core::TryCryptoRng for TestRng {}
 
     fn window() -> PairingWindow {
         PairingWindow::new(0, &mut TestRng(7)).expect("window")
