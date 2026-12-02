@@ -53,7 +53,11 @@ class CeremonyDevice private constructor(private val context: Context) {
       }
       "requestAudioFocus" -> result.put("granted", requestFocus(args.getString("ceremonyId")))
       "releaseAudioFocus" -> releaseFocus(args.getString("ceremonyId"))
-      "enqueueAudio" -> audioPlayer.enqueue(args.getString("name"), args.getDouble("volume").toFloat())
+      "enqueueAudio" -> audioPlayer.enqueue(
+        args.getString("name"),
+        args.getDouble("volume").toFloat(),
+        if (args.isNull("headphoneVolume")) null else args.getDouble("headphoneVolume").toFloat()
+      )
       "isAudioIdle" -> result.put("idle", audioPlayer.isIdle())
       "stopAudio" -> audioPlayer.stop()
       "getAudioDuration" -> result.put("durationMs", audioPlayer.durationMs(args.getString("name")))
