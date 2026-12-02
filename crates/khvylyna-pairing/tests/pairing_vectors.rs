@@ -2,7 +2,6 @@ use khvylyna_pairing::{
     pake::{SenderExchange, receiver_response},
     protocol,
 };
-use rand_core::{CryptoRng, Rng};
 use serde::Deserialize;
 
 #[derive(Debug, Deserialize)]
