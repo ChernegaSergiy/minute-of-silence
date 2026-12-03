@@ -18,7 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Use a logarithmic scale for the Android headphone volume slider.
-- Preserve Android's system media volume while separate headphone volume is enabled, even when volume priority is on.
+- Android volume priority selects the headphone or general level for the active output without also attenuating the player. Unknown or multiple outputs keep their system volume unchanged. Restore only the active output's captured level; inactive output snapshots are discarded when the ceremony ends.
 
 ## [0.12.2] - 2026-11-27
 
