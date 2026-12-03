@@ -125,6 +125,14 @@ blocks: Array<PresetBlock>,
  */
 volume: number, 
 /**
+ * Use a separate player gain for recognized headphones on this Android device.
+ */
+headphoneVolumeEnabled: boolean, 
+/**
+ * Android headphone player gain (0–100), stored locally rather than exported.
+ */
+headphoneVolume: number, 
+/**
  * Pause other media players before the ceremony.
  */
 pauseOtherPlayers: boolean, 

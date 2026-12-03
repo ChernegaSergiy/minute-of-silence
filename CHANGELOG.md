@@ -10,10 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Optional device-local player volume for wired, USB and Bluetooth headphones on Android, including Bluetooth speakers using A2DP, with saved changes applied during playback.
 - Local network device discovery in settings, with device names, types and IP addresses, plus actions to send settings and copy an IP address.
 - Secure transfer of settings and personal remembrance dates between compatible devices, using a six-digit, single-use pairing code valid for two minutes and an encrypted connection.
 - An opt-in receiving toggle that enables local network discovery and incoming settings transfers for the current app session.
 - Confirmation before applying received settings, with incoming offers queued until the interface is ready, deferred during an active ceremony, and a warning about unsaved settings changes.
+
+### Changed
+- Use a logarithmic scale for the Android headphone volume slider.
+- Android volume priority selects the headphone or general level for the active output and removes player attenuation when the system-volume change succeeds; failed system-volume changes fall back to the configured player gain. Unknown or multiple outputs keep their system volume unchanged. Restore only the active output's captured level; inactive output snapshots are discarded when the ceremony ends.
 
 ## [0.12.2] - 2026-11-27
 

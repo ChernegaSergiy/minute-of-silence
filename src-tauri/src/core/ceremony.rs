@@ -16,7 +16,6 @@ use tauri::WebviewWindowBuilder;
 #[cfg(desktop)]
 use tauri::{AppHandle, EventId, Listener};
 
-static PREVIOUS_VOLUME: Mutex<Option<u8>> = Mutex::new(None);
 static WAS_MUTED: Mutex<Option<bool>> = Mutex::new(None);
 #[cfg(desktop)]
 static PAUSED_PLAYERS: Mutex<Vec<String>> = Mutex::new(Vec::new());
@@ -29,6 +28,10 @@ static ANTHEM_LISTENERS: Mutex<Vec<EventId>> = Mutex::new(Vec::new());
 pub struct CeremonyManager {
     runtime: Arc<CeremonyRuntime>,
     platform: Box<dyn Platform>,
+}
+
+fn should_override_system_volume(settings: &crate::Settings, is_android: bool) -> bool {
+    settings.volume_priority && !is_android
 }
 
 impl CeremonyManager {
@@ -55,7 +58,7 @@ impl CeremonyManager {
             }
             (
                 inner.settings.pause_other_players,
-                inner.settings.volume_priority,
+                should_override_system_volume(&inner.settings, cfg!(target_os = "android")),
                 inner.settings.auto_unmute,
                 inner.settings.volume,
                 inner.settings.blocks.clone(),
@@ -201,8 +204,14 @@ impl CeremonyManager {
         if volume_priority && plays_audio {
             // Save and set volume
             if let Ok(vol) = self.platform.get_volume() {
-                *PREVIOUS_VOLUME.lock().unwrap() = Some(vol);
-                let _ = self.platform.set_volume(target_volume);
+                let mut inner = self.runtime.lock();
+                if let Some(active) = inner.active_ceremony.as_mut()
+                    && active.id == ceremony_id
+                    && active.phase != CeremonyPhase::Finishing
+                {
+                    active.previous_system_volume = Some(vol);
+                    let _ = self.platform.set_volume(target_volume);
+                }
             }
         }
 
@@ -225,6 +234,14 @@ impl CeremonyManager {
             active.phase = CeremonyPhase::Playing;
             requested
         };
+
+        #[cfg(target_os = "android")]
+        if !stop_requested
+            && let Err(error) =
+                crate::platform::android::audio::begin_ceremony(ceremony_id, stop_baseline)
+        {
+            log::warn!("Failed to begin Android audio ceremony: {error}");
+        }
 
         #[cfg(target_os = "android")]
         if should_pause_players && !stop_requested {
@@ -282,7 +299,7 @@ impl CeremonyManager {
     ) {
         #[cfg(desktop)]
         let should_resume;
-        let (volume_priority, auto_unmute, pending_restart) = {
+        let (previous_volume, auto_unmute, pending_restart) = {
             let mut inner = runtime.lock();
             let Some(active) = inner.active_ceremony.as_mut() else {
                 return;
@@ -291,29 +308,30 @@ impl CeremonyManager {
                 return;
             }
             active.phase = CeremonyPhase::Finishing;
+            let previous_volume = active.previous_system_volume.take();
             #[cfg(desktop)]
             {
                 should_resume = inner.settings.resume_after_ceremony;
             }
             (
-                inner.settings.volume_priority,
+                previous_volume,
                 inner.settings.auto_unmute,
                 inner.pending_restart,
             )
         };
         let app = runtime.app();
+        #[cfg(target_os = "android")]
+        if let Err(error) = crate::platform::android::audio::end_ceremony(ceremony_id) {
+            log::warn!("Failed to end Android audio ceremony: {error}");
+        }
         #[cfg(desktop)]
         if let Some(app) = &app {
             Self::remove_anthem_listeners(app);
         }
 
         // Restore volume and mute
-        if volume_priority {
-            let prev_vol = *PREVIOUS_VOLUME.lock().unwrap();
-            if let Some(vol) = prev_vol {
-                let _ = platform.set_volume(vol);
-                *PREVIOUS_VOLUME.lock().unwrap() = None;
-            }
+        if let Some(vol) = previous_volume {
+            let _ = platform.set_volume(vol);
         }
 
         if auto_unmute {
@@ -372,6 +390,36 @@ impl CeremonyManager {
                 log::info!("Executing deferred app restart after ceremony.");
                 app.restart();
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::should_override_system_volume;
+
+    #[test]
+    fn system_volume_override_respects_platform_and_headphone_mode() {
+        for (is_android, volume_priority, headphone_volume_enabled, expected) in [
+            (true, true, true, false),
+            (true, true, false, false),
+            (true, false, true, false),
+            (true, false, false, false),
+            (false, true, true, true),
+            (false, true, false, true),
+            (false, false, true, false),
+            (false, false, false, false),
+        ] {
+            let settings = crate::Settings {
+                volume_priority,
+                headphone_volume_enabled,
+                ..crate::Settings::default()
+            };
+            assert_eq!(
+                should_override_system_volume(&settings, is_android),
+                expected,
+                "android={is_android}, priority={volume_priority}, headphones={headphone_volume_enabled}"
+            );
         }
     }
 }
