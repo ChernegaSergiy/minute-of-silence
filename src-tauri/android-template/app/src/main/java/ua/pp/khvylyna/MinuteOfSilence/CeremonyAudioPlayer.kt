@@ -47,7 +47,7 @@ class CeremonyAudioPlayer(private val context: Context) {
   fun updateVolume(volume: Float, headphoneVolume: Float?) {
     synchronized(lock) {
       gain = volume.coerceIn(0f, 1f)
-      headphoneGain = headphoneVolume?.coerceIn(0f, 1f)
+      headphoneGain = headphoneVolume?.let { HeadphoneVolumePolicy.headphoneGain(it) }
       player?.let { applyVolume(it) }
     }
   }

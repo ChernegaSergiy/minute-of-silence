@@ -1,9 +1,17 @@
 package ua.pp.khvylyna.MinuteOfSilence
 
 import android.media.AudioDeviceInfo
+import kotlin.math.pow
 
 /** Chooses player gain without changing Android's system volume or audio route. */
 object HeadphoneVolumePolicy {
+  /** Maps the headphone slider to -72..0 dB, with zero reserved for mute. */
+  fun headphoneGain(level: Float): Float {
+    val normalized = level.coerceIn(0f, 1f)
+    if (normalized == 0f) return 0f
+    return 10.0.pow(72.0 * (normalized - 1.0) / 20.0).toFloat()
+  }
+
   fun gain(normal: Float, headphones: Float?, deviceTypes: List<Int>?): Float {
     val normalGain = normal.coerceIn(0f, 1f)
     val headphoneGain = headphones?.coerceIn(0f, 1f) ?: return normalGain
