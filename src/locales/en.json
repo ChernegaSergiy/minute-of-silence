@@ -157,7 +157,7 @@
     },
     "volume_priority": {
       "label": "Volume priority",
-      "description": "Forces the selected level during the ceremony."
+      "description": "Sets the system volume, unless separate headphone volume is enabled on Android."
     },
     "auto_unmute": {
       "label": "Auto-unmute",
