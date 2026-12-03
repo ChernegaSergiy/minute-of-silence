@@ -63,7 +63,14 @@ mod device {
         payload: impl Serialize,
     ) -> crate::error::Result<Response> {
         let payload = serde_json::to_value(payload)?;
-        if matches!(command, "enqueueAudio" | "updateAudioVolume" | "stopAudio" | "beginAudioCeremony" | "endAudioCeremony") {
+        if matches!(
+            command,
+            "enqueueAudio"
+                | "updateAudioVolume"
+                | "stopAudio"
+                | "beginAudioCeremony"
+                | "endAudioCeremony"
+        ) {
             crate::assert_volume_lock_held();
         }
         let response = {
@@ -115,7 +122,10 @@ fn settings_reads_and_native_volume_commands_hold_the_same_lock() {
     }
     HARNESS.lock().expect("audio harness").settings = updated.clone();
     audio::update_volume(&updated).expect("volume update");
-    assert_eq!(HARNESS.lock().expect("audio harness").last_payload["volumePriority"], true);
+    assert_eq!(
+        HARNESS.lock().expect("audio harness").last_payload["volumePriority"],
+        true
+    );
     assert!(audio::VOLUME_COMMAND_LOCK.try_lock().is_ok());
     audio::enqueue("next-recording.ogg", 0.8, 1).expect("enqueue saved settings");
     assert!(audio::VOLUME_COMMAND_LOCK.try_lock().is_ok());
@@ -134,7 +144,10 @@ fn settings_reads_and_native_volume_commands_hold_the_same_lock() {
         Duration::from_secs(1)
     );
     audio::stop(2).expect("stop response");
-    assert_eq!(HARNESS.lock().expect("audio harness").last_payload["generation"], "2");
+    assert_eq!(
+        HARNESS.lock().expect("audio harness").last_payload["generation"],
+        "2"
+    );
     audio::begin_ceremony(1, 2).expect("begin response");
     {
         let harness = HARNESS.lock().expect("audio harness");
@@ -142,5 +155,8 @@ fn settings_reads_and_native_volume_commands_hold_the_same_lock() {
         assert_eq!(harness.last_payload["generation"], "2");
     }
     audio::end_ceremony(1).expect("end response");
-    assert_eq!(HARNESS.lock().expect("audio harness").last_payload["ceremonyId"], "1");
+    assert_eq!(
+        HARNESS.lock().expect("audio harness").last_payload["ceremonyId"],
+        "1"
+    );
 }

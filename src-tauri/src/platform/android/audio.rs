@@ -93,10 +93,13 @@ pub fn begin_ceremony(ceremony_id: u64, generation: u64) -> Result<()> {
     let _volume_guard = VOLUME_COMMAND_LOCK
         .lock()
         .map_err(|_| AppError::Platform("Android audio volume lock is unavailable".into()))?;
-    device::call("beginAudioCeremony", json!({
-        "ceremonyId": ceremony_id.to_string(),
-        "generation": generation.to_string(),
-    }))
+    device::call(
+        "beginAudioCeremony",
+        json!({
+            "ceremonyId": ceremony_id.to_string(),
+            "generation": generation.to_string(),
+        }),
+    )
 }
 
 /// Ends native volume ownership only if this ceremony still owns the player.
@@ -104,7 +107,10 @@ pub fn end_ceremony(ceremony_id: u64) -> Result<()> {
     let _volume_guard = VOLUME_COMMAND_LOCK
         .lock()
         .map_err(|_| AppError::Platform("Android audio volume lock is unavailable".into()))?;
-    device::call("endAudioCeremony", json!({ "ceremonyId": ceremony_id.to_string() }))
+    device::call(
+        "endAudioCeremony",
+        json!({ "ceremonyId": ceremony_id.to_string() }),
+    )
 }
 
 /// Returns the length of a bundled recording.
