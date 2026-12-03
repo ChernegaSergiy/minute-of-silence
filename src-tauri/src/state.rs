@@ -433,3 +433,155 @@ impl AppState {
         }
     }
 }
+
+#[cfg(test)]
+mod volume_restoration_tests {
+    use super::*;
+    use crate::core::CeremonyManager;
+    use crate::core::settings::{AnnouncementVoice, AnthemVoice, PresetBlock};
+    use crate::platform::Platform;
+    use std::time::Duration;
+
+    #[derive(Debug)]
+    struct NoPlayback;
+
+    impl CeremonyAudioBackend for NoPlayback {
+        fn stop(&self) {}
+        fn stop_baseline(&self) -> u64 {
+            0
+        }
+        fn get_duration(&self, _filename: &str) -> Result<Duration> {
+            unreachable!()
+        }
+        fn play_blocks(
+            &self,
+            _blocks: &[PresetBlock],
+            _volume: u8,
+            _voice: AnnouncementVoice,
+            _anthem_voice: AnthemVoice,
+            _start_counter: u64,
+        ) -> Result<()> {
+            unreachable!()
+        }
+        fn estimate_duration(
+            &self,
+            _blocks: &[PresetBlock],
+            _voice: AnnouncementVoice,
+            _anthem_voice: AnthemVoice,
+        ) -> Result<Duration> {
+            unreachable!()
+        }
+        fn get_announcement_filename(&self, _voice: AnnouncementVoice) -> String {
+            unreachable!()
+        }
+        fn get_bell_filename(&self, _voice: AnnouncementVoice) -> String {
+            unreachable!()
+        }
+    }
+
+    struct RecordingPlatform {
+        restored: Arc<Mutex<Vec<u8>>>,
+        fail_restore: bool,
+    }
+
+    #[async_trait::async_trait]
+    impl Platform for RecordingPlatform {
+        fn get_volume(&self) -> Result<u8> {
+            unreachable!()
+        }
+        fn set_volume(&self, level: u8) -> Result<()> {
+            self.restored.lock().expect("restored volumes").push(level);
+            if self.fail_restore {
+                Err(crate::AppError::Platform("restoration failed".into()))
+            } else {
+                Ok(())
+            }
+        }
+        fn is_muted(&self) -> Result<bool> {
+            unreachable!()
+        }
+        fn set_mute(&self, _mute: bool) -> Result<()> {
+            unreachable!()
+        }
+        #[cfg(desktop)]
+        async fn pause_media(&self) -> Result<Vec<String>> {
+            unreachable!()
+        }
+        #[cfg(desktop)]
+        async fn resume_media(&self, _players: Vec<String>) -> Result<()> {
+            unreachable!()
+        }
+    }
+
+    fn fixture(previous_volume: Option<u8>) -> (Arc<CeremonyRuntime>, Arc<Mutex<Vec<u8>>>) {
+        let settings = Settings {
+            volume_priority: false,
+            headphone_volume_enabled: true,
+            auto_unmute: false,
+            resume_after_ceremony: false,
+            ..Settings::default()
+        };
+        let mut active = ActiveCeremony::new(1, CeremonyKind::Test);
+        active.phase = CeremonyPhase::Playing;
+        active.previous_system_volume = previous_volume;
+        let runtime = CeremonyRuntime {
+            ntp_service: NtpService::new(settings.ntp_server.clone()),
+            inner: Mutex::new(Inner {
+                settings,
+                active_ceremony: Some(active),
+                ..Inner::default()
+            }),
+            app: Mutex::new(None),
+            audio: Arc::new(NoPlayback),
+        };
+        (Arc::new(runtime), Arc::new(Mutex::new(Vec::new())))
+    }
+
+    fn platform(restored: &Arc<Mutex<Vec<u8>>>, fail_restore: bool) -> Box<dyn Platform> {
+        Box::new(RecordingPlatform {
+            restored: Arc::clone(restored),
+            fail_restore,
+        })
+    }
+
+    #[tokio::test]
+    async fn captured_volume_is_restored_even_after_priority_is_disabled() {
+        let (runtime, restored) = fixture(Some(37));
+        CeremonyManager::finish_ceremony(Arc::clone(&runtime), platform(&restored, false), 1).await;
+        assert_eq!(*restored.lock().expect("restored volumes"), [37]);
+        assert!(runtime.lock().active_ceremony.is_none());
+    }
+
+    #[tokio::test]
+    async fn a_later_ceremony_cannot_restore_an_earlier_capture() {
+        let (runtime, restored) = fixture(Some(37));
+        CeremonyManager::finish_ceremony(Arc::clone(&runtime), platform(&restored, false), 1).await;
+        {
+            let mut inner = runtime.lock();
+            inner.settings.volume_priority = true;
+            inner.active_ceremony = Some(ActiveCeremony::new(2, CeremonyKind::Test));
+        }
+        CeremonyManager::finish_ceremony(Arc::clone(&runtime), platform(&restored, false), 2).await;
+        assert_eq!(*restored.lock().expect("restored volumes"), [37]);
+        assert!(runtime.lock().active_ceremony.is_none());
+    }
+
+    #[tokio::test]
+    async fn a_mismatched_finish_keeps_the_active_ceremonys_capture() {
+        let (runtime, restored) = fixture(Some(37));
+        CeremonyManager::finish_ceremony(Arc::clone(&runtime), platform(&restored, false), 2).await;
+        assert!(restored.lock().expect("restored volumes").is_empty());
+        let active = runtime.lock().active_ceremony.expect("active ceremony");
+        assert_eq!(active.phase, CeremonyPhase::Playing);
+        assert_eq!(active.previous_system_volume, Some(37));
+    }
+
+    #[tokio::test]
+    async fn a_failed_restore_is_not_reused_by_repeated_finish() {
+        let (runtime, restored) = fixture(Some(37));
+        CeremonyManager::finish_ceremony(Arc::clone(&runtime), platform(&restored, true), 1).await;
+        CeremonyManager::finish_ceremony(Arc::clone(&runtime), platform(&restored, false), 1).await;
+        assert_eq!(*restored.lock().expect("restored volumes"), [37]);
+        assert!(runtime.lock().active_ceremony.is_none());
+    }
+}
