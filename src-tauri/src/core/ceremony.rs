@@ -31,6 +31,10 @@ pub struct CeremonyManager {
     platform: Box<dyn Platform>,
 }
 
+fn should_override_system_volume(settings: &crate::Settings, is_android: bool) -> bool {
+    settings.volume_priority && !(is_android && settings.headphone_volume_enabled)
+}
+
 impl CeremonyManager {
     pub(crate) fn new(runtime: Arc<CeremonyRuntime>, platform: Box<dyn Platform>) -> Self {
         Self { runtime, platform }
@@ -55,7 +59,7 @@ impl CeremonyManager {
             }
             (
                 inner.settings.pause_other_players,
-                inner.settings.volume_priority,
+                should_override_system_volume(&inner.settings, cfg!(target_os = "android")),
                 inner.settings.auto_unmute,
                 inner.settings.volume,
                 inner.settings.blocks.clone(),
