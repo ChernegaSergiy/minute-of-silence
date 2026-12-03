@@ -215,11 +215,15 @@ class CeremonyAudioPlayer(private val context: Context) {
     try {
       val devices = routedDevices(target)
       val types = devices.map { it.type }
-      val selectedGain = HeadphoneVolumePolicy.gain(gain, headphoneGain, types)
-      target.setVolume(selectedGain, selectedGain)
       val priorityLevel = if (volumePriority && ceremonyId != null) {
         HeadphoneVolumePolicy.priorityLevel(gain, headphoneLevel, types)
       } else null
+      val selectedGain = if (volumePriority && priorityLevel == null) {
+        minOf(gain, headphoneGain ?: gain)
+      } else {
+        HeadphoneVolumePolicy.gain(gain, headphoneGain, types)
+      }
+      target.setVolume(selectedGain, selectedGain)
       if (priorityLevel != null) {
         if (applySystemVolume(devices.single(), priorityLevel)) {
           target.setVolume(1f, 1f)
