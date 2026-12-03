@@ -31,7 +31,7 @@ pub struct CeremonyManager {
 }
 
 fn should_override_system_volume(settings: &crate::Settings, is_android: bool) -> bool {
-    settings.volume_priority && !(is_android && settings.headphone_volume_enabled)
+    settings.volume_priority && !is_android
 }
 
 impl CeremonyManager {
@@ -236,6 +236,14 @@ impl CeremonyManager {
         };
 
         #[cfg(target_os = "android")]
+        if !stop_requested
+            && let Err(error) =
+                crate::platform::android::audio::begin_ceremony(ceremony_id, stop_baseline)
+        {
+            log::warn!("Failed to begin Android audio ceremony: {error}");
+        }
+
+        #[cfg(target_os = "android")]
         if should_pause_players && !stop_requested {
             crate::platform::android::media::request_focus(ceremony_id);
             let still_playing = self.runtime.lock().active_ceremony.is_some_and(|active| {
@@ -312,6 +320,10 @@ impl CeremonyManager {
             )
         };
         let app = runtime.app();
+        #[cfg(target_os = "android")]
+        if let Err(error) = crate::platform::android::audio::end_ceremony(ceremony_id) {
+            log::warn!("Failed to end Android audio ceremony: {error}");
+        }
         #[cfg(desktop)]
         if let Some(app) = &app {
             Self::remove_anthem_listeners(app);
@@ -390,7 +402,7 @@ mod tests {
     fn system_volume_override_respects_platform_and_headphone_mode() {
         for (is_android, volume_priority, headphone_volume_enabled, expected) in [
             (true, true, true, false),
-            (true, true, false, true),
+            (true, true, false, false),
             (true, false, true, false),
             (true, false, false, false),
             (false, true, true, true),
