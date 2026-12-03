@@ -2,9 +2,43 @@ package ua.pp.khvylyna.MinuteOfSilence
 
 import android.media.AudioDeviceInfo
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HeadphoneVolumePolicyTest {
+  @Test
+  fun headphoneSliderUsesLogarithmicGain() {
+    assertEquals(0.00199526f, HeadphoneVolumePolicy.headphoneGain(0.25f), 0.0000001f)
+    assertEquals(0.01584893f, HeadphoneVolumePolicy.headphoneGain(0.5f), 0.0000001f)
+    assertEquals(0.12589254f, HeadphoneVolumePolicy.headphoneGain(0.75f), 0.0000001f)
+  }
+
+  @Test
+  fun equalHeadphoneSliderStepsHaveEqualGainRatios() {
+    val lower = HeadphoneVolumePolicy.headphoneGain(0.25f)
+    val middle = HeadphoneVolumePolicy.headphoneGain(0.5f)
+    val upper = HeadphoneVolumePolicy.headphoneGain(0.75f)
+    assertEquals(middle / lower, upper / middle, 0.00001f)
+  }
+
+  @Test
+  fun headphoneSliderPreservesMuteAndFullVolumeAndClampsBounds() {
+    assertEquals(0f, HeadphoneVolumePolicy.headphoneGain(0f), 0f)
+    assertEquals(0f, HeadphoneVolumePolicy.headphoneGain(-1f), 0f)
+    assertEquals(1f, HeadphoneVolumePolicy.headphoneGain(1f), 0f)
+    assertEquals(1f, HeadphoneVolumePolicy.headphoneGain(2f), 0f)
+  }
+
+  @Test
+  fun headphoneSliderGainIncreasesAtEveryStep() {
+    var previous = 0f
+    for (level in 1..100) {
+      val gain = HeadphoneVolumePolicy.headphoneGain(level / 100f)
+      assertTrue(gain > previous)
+      previous = gain
+    }
+  }
+
   @Test
   fun disabledSettingPreservesNormalGain() {
     assertGain(0.8f, 0.8f, null, listOf(AudioDeviceInfo.TYPE_WIRED_HEADPHONES))
