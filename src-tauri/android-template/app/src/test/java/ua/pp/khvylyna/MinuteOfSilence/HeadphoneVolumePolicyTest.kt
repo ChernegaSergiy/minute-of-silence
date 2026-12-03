@@ -22,14 +22,22 @@ class HeadphoneVolumePolicyTest {
   }
 
   @Test
-  fun speakersAndAmbiguousBluetoothUseNormalGain() {
+  fun otherRecognizedOutputsUseNormalGain() {
     listOf(
       AudioDeviceInfo.TYPE_BUILTIN_EARPIECE,
       AudioDeviceInfo.TYPE_BUILTIN_SPEAKER,
-      AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
       AudioDeviceInfo.TYPE_USB_DEVICE,
       AudioDeviceInfo.TYPE_BLE_SPEAKER
     ).forEach { type -> assertGain(0.8f, 0.8f, 0.25f, listOf(type)) }
+  }
+
+  @Test
+  fun a2dpOutputUsesSeparateGainUnlessDisabled() {
+    assertGain(0.14f, 0.8f, 0.14f, null)
+    assertGain(0.14f, 0.8f, 0.14f, listOf(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP))
+    assertGain(1f, 0.8f, 1f, listOf(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP))
+    assertGain(0f, 0.8f, 0f, listOf(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP))
+    assertGain(0.8f, 0.8f, null, listOf(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP))
   }
 
   @Test
