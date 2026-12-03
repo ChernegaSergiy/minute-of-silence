@@ -3,6 +3,8 @@ package ua.pp.khvylyna.MinuteOfSilence
 import android.content.Context
 import android.content.res.AssetFileDescriptor
 import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.media.AudioRouting
 import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
@@ -12,6 +14,7 @@ import android.os.Looper
 import android.util.Log
 import java.io.IOException
 import java.util.ArrayDeque
+import kotlin.math.roundToInt
 
 /**
  * Plays the bundled ceremony recordings one after another.
@@ -24,7 +27,17 @@ class CeremonyAudioPlayer(private val context: Context) {
   private val queue = ArrayDeque<String>()
   private var player: MediaPlayer? = null
   private var gain = 1f
-  private var headphoneGain: Float? = null
+  private var headphoneLevel: Float? = null
+  private val headphoneGain: Float?
+    get() = headphoneLevel?.let { HeadphoneVolumePolicy.headphoneGain(it) }
+  private var volumePriority = false
+  private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+  private val capturedVolumes = mutableMapOf<Int, Int>()
+  private var ceremonyId: String? = null
+  private var generation: ULong? = null
+  private var lastStartedGeneration: ULong? = null
+  private var lastStoppedGeneration: ULong? = null
+  private var lastEndedCeremony: ULong? = null
   private val mainHandler = Handler(Looper.getMainLooper())
   private val routingListener = AudioRouting.OnRoutingChangedListener { routing ->
     synchronized(lock) {
@@ -33,9 +46,16 @@ class CeremonyAudioPlayer(private val context: Context) {
   }
 
   /** Queues a recording behind the ones already queued and starts playing if idle. */
-  fun enqueue(name: String, volume: Float, headphoneVolume: Float? = null) {
+  fun enqueue(
+    name: String,
+    volume: Float,
+    headphoneVolume: Float? = null,
+    priority: Boolean = false,
+    playbackGeneration: ULong? = null
+  ) {
     synchronized(lock) {
-      updateVolume(volume, headphoneVolume)
+      if (playbackGeneration != null && generation != playbackGeneration) return
+      updateVolume(volume, headphoneVolume, priority)
       queue.addLast(name)
       if (player == null) {
         playNext()
@@ -44,11 +64,35 @@ class CeremonyAudioPlayer(private val context: Context) {
   }
 
   /** Applies saved player gains without restarting the current recording. */
-  fun updateVolume(volume: Float, headphoneVolume: Float?) {
+  fun updateVolume(volume: Float, headphoneVolume: Float?, priority: Boolean = false) {
     synchronized(lock) {
       gain = volume.coerceIn(0f, 1f)
-      headphoneGain = headphoneVolume?.let { HeadphoneVolumePolicy.headphoneGain(it) }
+      headphoneLevel = headphoneVolume?.coerceIn(0f, 1f)
+      volumePriority = priority
       player?.let { applyVolume(it) }
+    }
+  }
+
+  /** Starts volume ownership for a ceremony, rejecting obsolete playback generations. */
+  fun beginCeremony(id: String, playbackGeneration: ULong) {
+    synchronized(lock) {
+      if (id.toULongOrNull()?.let { lastEndedCeremony?.let { ended -> it <= ended } } == true) return
+      if (lastStartedGeneration?.let { playbackGeneration <= it } == true) return
+      if (lastStoppedGeneration?.let { playbackGeneration < it } == true) return
+      stop()
+      ceremonyId = id
+      generation = playbackGeneration
+      lastStartedGeneration = playbackGeneration
+    }
+  }
+
+  /** Ends only the matching ceremony and discards inactive output snapshots. */
+  fun endCeremony(id: String) {
+    synchronized(lock) {
+      id.toULongOrNull()?.let {
+        lastEndedCeremony = maxOf(lastEndedCeremony ?: it, it)
+      }
+      if (ceremonyId == id) stop()
     }
   }
 
@@ -56,11 +100,24 @@ class CeremonyAudioPlayer(private val context: Context) {
   fun isIdle(): Boolean = synchronized(lock) { player == null && queue.isEmpty() }
 
   /** Drops the queue and stops the current recording. */
-  fun stop() {
+  fun stop(playbackGeneration: ULong? = null) {
     synchronized(lock) {
+      if (playbackGeneration != null && lastStartedGeneration?.let { playbackGeneration < it } == true) return
+      if (playbackGeneration != null) {
+        lastStoppedGeneration = maxOf(lastStoppedGeneration ?: playbackGeneration, playbackGeneration)
+      }
       queue.clear()
-      player?.let { release(it) }
+      player?.let {
+        restoreSystemVolume(it)
+        release(it)
+      }
       player = null
+      if (capturedVolumes.isNotEmpty()) {
+        Log.w(TAG, "Cannot restore volume for inactive audio outputs")
+      }
+      capturedVolumes.clear()
+      ceremonyId = null
+      generation = null
     }
   }
 
@@ -122,6 +179,9 @@ class CeremonyAudioPlayer(private val context: Context) {
 
   private fun finished(finishedPlayer: MediaPlayer) {
     synchronized(lock) {
+      if (player === finishedPlayer && queue.isEmpty()) {
+        restoreSystemVolume(finishedPlayer)
+      }
       release(finishedPlayer)
       if (player === finishedPlayer) {
         player = null
@@ -145,15 +205,58 @@ class CeremonyAudioPlayer(private val context: Context) {
 
   private fun applyVolume(target: MediaPlayer) {
     try {
-      val types = when {
-        Build.VERSION.SDK_INT >= 36 -> target.routedDevices.map { it.type }
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.P -> listOfNotNull(target.routedDevice?.type)
-        else -> emptyList()
-      }
+      val devices = routedDevices(target)
+      val types = devices.map { it.type }
       val selectedGain = HeadphoneVolumePolicy.gain(gain, headphoneGain, types)
       target.setVolume(selectedGain, selectedGain)
+      val priorityLevel = if (volumePriority && ceremonyId != null) {
+        HeadphoneVolumePolicy.priorityLevel(gain, headphoneLevel, types)
+      } else null
+      if (priorityLevel != null) {
+        if (applySystemVolume(devices.single(), priorityLevel)) {
+          target.setVolume(1f, 1f)
+        }
+      } else if (!volumePriority) {
+        restoreSystemVolume(target)
+      }
     } catch (error: IllegalStateException) {
       Log.w(TAG, "Unable to update gain for the current audio route", error)
+    }
+  }
+
+  private fun routedDevices(target: MediaPlayer): List<AudioDeviceInfo> = when {
+    Build.VERSION.SDK_INT >= 36 -> target.routedDevices
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.P -> listOfNotNull(target.routedDevice)
+    else -> emptyList()
+  }
+
+  private fun applySystemVolume(device: AudioDeviceInfo, level: Float): Boolean {
+    try {
+      if (audioManager.isVolumeFixed) return false
+      val maximum = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+      if (maximum <= 0) return false
+      val desired = (level * maximum).roundToInt().coerceIn(0, maximum)
+      val previous = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+      if (previous != desired) {
+        capturedVolumes.putIfAbsent(device.id, previous)
+        audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, desired, 0)
+      }
+      return audioManager.getStreamVolume(AudioManager.STREAM_MUSIC) == desired
+    } catch (error: SecurityException) {
+      Log.w(TAG, "Unable to apply priority volume", error)
+      return false
+    }
+  }
+
+  private fun restoreSystemVolume(target: MediaPlayer) {
+    try {
+      val device = routedDevices(target).singleOrNull() ?: return
+      val previous = capturedVolumes.remove(device.id) ?: return
+      audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, previous, 0)
+    } catch (error: IllegalStateException) {
+      Log.w(TAG, "Unable to identify the output for volume restoration", error)
+    } catch (error: SecurityException) {
+      Log.w(TAG, "Unable to restore system volume", error)
     }
   }
 
