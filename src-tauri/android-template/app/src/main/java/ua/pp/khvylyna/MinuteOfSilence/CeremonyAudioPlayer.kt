@@ -33,6 +33,7 @@ class CeremonyAudioPlayer(private val context: Context) {
   private var volumePriority = false
   private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
   private val capturedVolumes = mutableMapOf<Int, Int>()
+  private var lastOutput: AudioDeviceInfo? = null
   private var ceremonyId: String? = null
   private var generation: ULong? = null
   private var lastStartedGeneration: ULong? = null
@@ -120,6 +121,7 @@ class CeremonyAudioPlayer(private val context: Context) {
         release(it)
       }
       player = null
+      lastOutput = null
       if (capturedVolumes.isNotEmpty()) {
         Log.w(TAG, "Cannot restore volume for inactive audio outputs")
       }
@@ -147,6 +149,7 @@ class CeremonyAudioPlayer(private val context: Context) {
   private fun playNext() {
     while (true) {
       val name = queue.pollFirst() ?: return
+      lastOutput = null
       try {
         val next = MediaPlayer()
         try {
@@ -214,6 +217,7 @@ class CeremonyAudioPlayer(private val context: Context) {
   private fun applyVolume(target: MediaPlayer) {
     try {
       val devices = routedDevices(target)
+      lastOutput = devices.singleOrNull()
       val types = devices.map { it.type }
       val priorityLevel = if (volumePriority && ceremonyId != null) {
         HeadphoneVolumePolicy.priorityLevel(gain, headphoneLevel, types)
@@ -262,7 +266,12 @@ class CeremonyAudioPlayer(private val context: Context) {
 
   private fun restoreSystemVolume(target: MediaPlayer) {
     try {
-      val device = routedDevices(target).singleOrNull() ?: return
+      val devices = routedDevices(target)
+      val device = when {
+        devices.size == 1 -> devices.single()
+        devices.isEmpty() -> lastOutput
+        else -> null
+      } ?: return
       val previous = capturedVolumes.remove(device.id) ?: return
       audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, previous, 0)
     } catch (error: IllegalStateException) {
