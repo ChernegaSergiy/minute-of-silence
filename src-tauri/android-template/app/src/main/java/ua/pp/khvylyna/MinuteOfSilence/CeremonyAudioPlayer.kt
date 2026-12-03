@@ -178,7 +178,7 @@ class CeremonyAudioPlayer(private val context: Context) {
 
   private fun finished(finishedPlayer: MediaPlayer) {
     synchronized(lock) {
-      if (player === finishedPlayer && queue.isEmpty()) {
+      if (player === finishedPlayer) {
         restoreSystemVolume(finishedPlayer)
       }
       release(finishedPlayer)
