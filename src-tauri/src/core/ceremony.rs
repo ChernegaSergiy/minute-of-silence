@@ -16,7 +16,6 @@ use tauri::WebviewWindowBuilder;
 #[cfg(desktop)]
 use tauri::{AppHandle, EventId, Listener};
 
-static PREVIOUS_VOLUME: Mutex<Option<u8>> = Mutex::new(None);
 static WAS_MUTED: Mutex<Option<bool>> = Mutex::new(None);
 #[cfg(desktop)]
 static PAUSED_PLAYERS: Mutex<Vec<String>> = Mutex::new(Vec::new());
@@ -205,8 +204,14 @@ impl CeremonyManager {
         if volume_priority && plays_audio {
             // Save and set volume
             if let Ok(vol) = self.platform.get_volume() {
-                *PREVIOUS_VOLUME.lock().unwrap() = Some(vol);
-                let _ = self.platform.set_volume(target_volume);
+                let mut inner = self.runtime.lock();
+                if let Some(active) = inner.active_ceremony.as_mut()
+                    && active.id == ceremony_id
+                    && active.phase != CeremonyPhase::Finishing
+                {
+                    active.previous_system_volume = Some(vol);
+                    let _ = self.platform.set_volume(target_volume);
+                }
             }
         }
 
@@ -286,7 +291,7 @@ impl CeremonyManager {
     ) {
         #[cfg(desktop)]
         let should_resume;
-        let (volume_priority, auto_unmute, pending_restart) = {
+        let (previous_volume, auto_unmute, pending_restart) = {
             let mut inner = runtime.lock();
             let Some(active) = inner.active_ceremony.as_mut() else {
                 return;
@@ -295,12 +300,13 @@ impl CeremonyManager {
                 return;
             }
             active.phase = CeremonyPhase::Finishing;
+            let previous_volume = active.previous_system_volume.take();
             #[cfg(desktop)]
             {
                 should_resume = inner.settings.resume_after_ceremony;
             }
             (
-                inner.settings.volume_priority,
+                previous_volume,
                 inner.settings.auto_unmute,
                 inner.pending_restart,
             )
@@ -312,12 +318,8 @@ impl CeremonyManager {
         }
 
         // Restore volume and mute
-        if volume_priority {
-            let prev_vol = *PREVIOUS_VOLUME.lock().unwrap();
-            if let Some(vol) = prev_vol {
-                let _ = platform.set_volume(vol);
-                *PREVIOUS_VOLUME.lock().unwrap() = None;
-            }
+        if let Some(vol) = previous_volume {
+            let _ = platform.set_volume(vol);
         }
 
         if auto_unmute {

@@ -43,6 +43,8 @@ pub struct ActiveCeremony {
     pub stop_requested: bool,
     pub started_at: Instant,
     pub duration_ms: Option<u64>,
+    /// System volume captured by this ceremony before applying an override.
+    pub previous_system_volume: Option<u8>,
 }
 
 impl ActiveCeremony {
@@ -54,6 +56,7 @@ impl ActiveCeremony {
             stop_requested: false,
             started_at: Instant::now(),
             duration_ms: None,
+            previous_system_volume: None,
         }
     }
 
