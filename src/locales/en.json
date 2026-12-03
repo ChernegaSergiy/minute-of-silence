@@ -152,7 +152,7 @@
     },
     "headphone_volume": {
       "label": "Separate headphone volume",
-      "description": "Applies to wired, USB, and Bluetooth LE headphones, using the lower volume for unknown outputs.",
+      "description": "Also applies to Bluetooth headphones and some Bluetooth speakers. Unknown outputs use the lower volume.",
       "level": "Headphone volume"
     },
     "volume_priority": {
