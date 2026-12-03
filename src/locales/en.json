@@ -157,7 +157,7 @@
     },
     "volume_priority": {
       "label": "Volume priority",
-      "description": "Temporarily sets the active output’s system volume to the selected level."
+      "description": "Temporarily sets the active output’s system volume when supported; other outputs use player gain instead."
     },
     "auto_unmute": {
       "label": "Auto-unmute",
