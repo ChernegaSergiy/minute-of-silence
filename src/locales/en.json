@@ -157,7 +157,7 @@
     },
     "volume_priority": {
       "label": "Volume priority",
-      "description": "Sets the system volume, unless separate headphone volume is enabled on Android."
+      "description": "Temporarily sets the active output’s system volume to the selected level."
     },
     "auto_unmute": {
       "label": "Auto-unmute",
