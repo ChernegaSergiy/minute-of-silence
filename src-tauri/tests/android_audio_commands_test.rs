@@ -128,6 +128,10 @@ fn settings_reads_and_native_volume_commands_hold_the_same_lock() {
     );
     assert!(audio::VOLUME_COMMAND_LOCK.try_lock().is_ok());
     audio::enqueue("next-recording.ogg", 0.8, 1).expect("enqueue saved settings");
+    assert_eq!(
+        HARNESS.lock().expect("audio harness").last_payload["volumePriority"],
+        true
+    );
     assert!(audio::VOLUME_COMMAND_LOCK.try_lock().is_ok());
     let harness = HARNESS.lock().expect("audio harness");
     assert_eq!(
