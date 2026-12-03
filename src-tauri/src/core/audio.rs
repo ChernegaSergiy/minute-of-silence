@@ -74,9 +74,9 @@ impl AudioEngine {
 
     /// Stop any current playback by incrementing the counter.
     pub fn stop(&self) {
-        self.stop_counter.fetch_add(1, Ordering::SeqCst);
+        let _previous = self.stop_counter.fetch_add(1, Ordering::SeqCst);
         #[cfg(target_os = "android")]
-        self.stop_native_player();
+        self.stop_native_player(_previous.wrapping_add(1));
     }
 
     /// The current stop counter. Playback started with this value ends as soon
@@ -240,7 +240,7 @@ impl AudioEngine {
             start_counter,
         );
         if result.is_err() {
-            self.stop_native_player();
+            self.stop_native_player(start_counter);
         }
         result
     }
@@ -251,15 +251,15 @@ impl AudioEngine {
 
         for step in steps {
             if self.is_stopped(start_counter) {
-                self.stop_native_player();
+                self.stop_native_player(start_counter);
                 return Ok(());
             }
 
             match step {
-                Step::File(name) => native::enqueue(&name, gain)?,
+                Step::File(name) => native::enqueue(&name, gain, start_counter)?,
                 Step::Pause(dur) => {
                     if self.sleep_interruptible(dur, start_counter) {
-                        self.stop_native_player();
+                        self.stop_native_player(start_counter);
                         return Ok(());
                     }
                 }
@@ -269,7 +269,7 @@ impl AudioEngine {
                     }
                 }
                 Step::Anthem(name) => {
-                    let stopped = native::enqueue(&name, gain)
+                    let stopped = native::enqueue(&name, gain, start_counter)
                         .and_then(|()| self.wait_idle_interruptible(start_counter));
                     if stopped? {
                         return Ok(());
@@ -288,7 +288,7 @@ impl AudioEngine {
     fn wait_idle_interruptible(&self, start_counter: u64) -> Result<bool> {
         loop {
             if self.is_stopped(start_counter) {
-                self.stop_native_player();
+                self.stop_native_player(start_counter);
                 return Ok(true);
             }
             if crate::platform::android::audio::is_idle()? {
@@ -299,8 +299,8 @@ impl AudioEngine {
     }
 
     #[cfg(target_os = "android")]
-    fn stop_native_player(&self) {
-        if let Err(e) = crate::platform::android::audio::stop() {
+    fn stop_native_player(&self, generation: u64) {
+        if let Err(e) = crate::platform::android::audio::stop(generation) {
             log::warn!("Failed to stop the native player: {}", e);
         }
     }

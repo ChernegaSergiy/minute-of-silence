@@ -24,7 +24,7 @@ struct DurationResponse {
 /// Queues a bundled recording behind the ones already queued.
 ///
 /// `volume` is the player gain from 0.0 to 1.0.
-pub fn enqueue(name: &str, volume: f32) -> Result<()> {
+pub fn enqueue(name: &str, volume: f32, generation: u64) -> Result<()> {
     let _volume_guard = VOLUME_COMMAND_LOCK
         .lock()
         .map_err(|_| AppError::Platform("Android audio volume lock is unavailable".into()))?;
@@ -48,8 +48,10 @@ pub fn enqueue(name: &str, volume: f32) -> Result<()> {
         "enqueueAudio",
         json!({
             "name": name,
+            "generation": generation.to_string(),
             "volume": volume,
             "headphoneVolume": headphone_volume,
+            "volumePriority": settings.as_ref().is_some_and(|settings| settings.volume_priority),
         }),
     )
 }
@@ -67,6 +69,7 @@ pub fn update_volume(settings: &crate::Settings) -> Result<()> {
         json!({
             "volume": f32::from(settings.volume.min(100)) / 100.0,
             "headphoneVolume": headphone_volume,
+            "volumePriority": settings.volume_priority,
         }),
     )
 }
@@ -78,8 +81,30 @@ pub fn is_idle() -> Result<bool> {
 }
 
 /// Stops the playback and drops the queue.
-pub fn stop() -> Result<()> {
-    device::call("stopAudio", json!({}))
+pub fn stop(generation: u64) -> Result<()> {
+    let _volume_guard = VOLUME_COMMAND_LOCK
+        .lock()
+        .map_err(|_| AppError::Platform("Android audio volume lock is unavailable".into()))?;
+    device::call("stopAudio", json!({ "generation": generation.to_string() }))
+}
+
+/// Starts native volume ownership for one ceremony and playback generation.
+pub fn begin_ceremony(ceremony_id: u64, generation: u64) -> Result<()> {
+    let _volume_guard = VOLUME_COMMAND_LOCK
+        .lock()
+        .map_err(|_| AppError::Platform("Android audio volume lock is unavailable".into()))?;
+    device::call("beginAudioCeremony", json!({
+        "ceremonyId": ceremony_id.to_string(),
+        "generation": generation.to_string(),
+    }))
+}
+
+/// Ends native volume ownership only if this ceremony still owns the player.
+pub fn end_ceremony(ceremony_id: u64) -> Result<()> {
+    let _volume_guard = VOLUME_COMMAND_LOCK
+        .lock()
+        .map_err(|_| AppError::Platform("Android audio volume lock is unavailable".into()))?;
+    device::call("endAudioCeremony", json!({ "ceremonyId": ceremony_id.to_string() }))
 }
 
 /// Returns the length of a bundled recording.

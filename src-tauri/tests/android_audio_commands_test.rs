@@ -15,6 +15,7 @@ struct Harness {
     gain: f64,
     commands: Vec<String>,
     settings_reads: usize,
+    last_payload: serde_json::Value,
 }
 
 static HARNESS: LazyLock<Mutex<Harness>> = LazyLock::new(|| {
@@ -23,6 +24,7 @@ static HARNESS: LazyLock<Mutex<Harness>> = LazyLock::new(|| {
         gain: 0.0,
         commands: Vec::new(),
         settings_reads: 0,
+        last_payload: serde_json::Value::Null,
     })
 });
 
@@ -61,12 +63,13 @@ mod device {
         payload: impl Serialize,
     ) -> crate::error::Result<Response> {
         let payload = serde_json::to_value(payload)?;
-        if matches!(command, "enqueueAudio" | "updateAudioVolume") {
+        if matches!(command, "enqueueAudio" | "updateAudioVolume" | "stopAudio" | "beginAudioCeremony" | "endAudioCeremony") {
             crate::assert_volume_lock_held();
         }
         let response = {
             let mut harness = crate::HARNESS.lock().expect("audio harness");
             harness.commands.push(command.to_string());
+            harness.last_payload = payload.clone();
             match command {
                 "enqueueAudio" | "updateAudioVolume" => {
                     harness.gain = payload["headphoneVolume"]
@@ -77,7 +80,7 @@ mod device {
                 }
                 "isAudioIdle" => serde_json::json!({ "idle": true }),
                 "getAudioDuration" => serde_json::json!({ "durationMs": 1000 }),
-                "stopAudio" => serde_json::Value::Null,
+                "stopAudio" | "beginAudioCeremony" | "endAudioCeremony" => serde_json::Value::Null,
                 _ => panic!("unexpected audio command: {command}"),
             }
         };
@@ -90,23 +93,31 @@ fn settings_reads_and_native_volume_commands_hold_the_same_lock() {
     let updated = Settings {
         headphone_volume_enabled: true,
         headphone_volume: 14,
+        volume_priority: true,
         ..Settings::default()
     };
     {
         let mut harness = HARNESS.lock().expect("audio harness");
         harness.settings = Settings {
             headphone_volume: 50,
+            volume_priority: false,
             ..updated.clone()
         };
     }
 
-    audio::enqueue("recording.ogg", 0.8).expect("enqueue old settings");
+    audio::enqueue("recording.ogg", 0.8, 1).expect("enqueue old settings");
     assert!(audio::VOLUME_COMMAND_LOCK.try_lock().is_ok());
     assert!((HARNESS.lock().expect("audio harness").gain - 0.5).abs() < 0.0001);
+    {
+        let harness = HARNESS.lock().expect("audio harness");
+        assert_eq!(harness.last_payload["volumePriority"], false);
+        assert_eq!(harness.last_payload["generation"], "1");
+    }
     HARNESS.lock().expect("audio harness").settings = updated.clone();
     audio::update_volume(&updated).expect("volume update");
+    assert_eq!(HARNESS.lock().expect("audio harness").last_payload["volumePriority"], true);
     assert!(audio::VOLUME_COMMAND_LOCK.try_lock().is_ok());
-    audio::enqueue("next-recording.ogg", 0.8).expect("enqueue saved settings");
+    audio::enqueue("next-recording.ogg", 0.8, 1).expect("enqueue saved settings");
     assert!(audio::VOLUME_COMMAND_LOCK.try_lock().is_ok());
     let harness = HARNESS.lock().expect("audio harness");
     assert_eq!(
@@ -122,5 +133,14 @@ fn settings_reads_and_native_volume_commands_hold_the_same_lock() {
         audio::duration("recording.ogg").expect("duration"),
         Duration::from_secs(1)
     );
-    audio::stop().expect("stop response");
+    audio::stop(2).expect("stop response");
+    assert_eq!(HARNESS.lock().expect("audio harness").last_payload["generation"], "2");
+    audio::begin_ceremony(1, 2).expect("begin response");
+    {
+        let harness = HARNESS.lock().expect("audio harness");
+        assert_eq!(harness.last_payload["ceremonyId"], "1");
+        assert_eq!(harness.last_payload["generation"], "2");
+    }
+    audio::end_ceremony(1).expect("end response");
+    assert_eq!(HARNESS.lock().expect("audio harness").last_payload["ceremonyId"], "1");
 }
