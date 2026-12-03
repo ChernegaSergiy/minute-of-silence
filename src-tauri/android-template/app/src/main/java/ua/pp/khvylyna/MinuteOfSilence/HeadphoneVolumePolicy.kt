@@ -22,6 +22,16 @@ object HeadphoneVolumePolicy {
     return if (deviceTypes.any { usesHeadphoneGain(it) }) headphoneGain else normalGain
   }
 
+  /** Selects a system volume only when a single supported output is identified. */
+  fun priorityLevel(normal: Float, headphones: Float?, deviceTypes: List<Int>?): Float? {
+    val type = deviceTypes?.singleOrNull() ?: return null
+    return when {
+      usesHeadphoneGain(type) -> (headphones ?: normal).coerceIn(0f, 1f)
+      isNormalOutput(type) -> normal.coerceIn(0f, 1f)
+      else -> null
+    }
+  }
+
   private fun usesHeadphoneGain(type: Int): Boolean = when (type) {
     AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
     AudioDeviceInfo.TYPE_WIRED_HEADSET,
