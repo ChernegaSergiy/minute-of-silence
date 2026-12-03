@@ -379,3 +379,33 @@ impl CeremonyManager {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::should_override_system_volume;
+
+    #[test]
+    fn system_volume_override_respects_platform_and_headphone_mode() {
+        for (is_android, volume_priority, headphone_volume_enabled, expected) in [
+            (true, true, true, false),
+            (true, true, false, true),
+            (true, false, true, false),
+            (true, false, false, false),
+            (false, true, true, true),
+            (false, true, false, true),
+            (false, false, true, false),
+            (false, false, false, false),
+        ] {
+            let settings = crate::Settings {
+                volume_priority,
+                headphone_volume_enabled,
+                ..crate::Settings::default()
+            };
+            assert_eq!(
+                should_override_system_volume(&settings, is_android),
+                expected,
+                "android={is_android}, priority={volume_priority}, headphones={headphone_volume_enabled}"
+            );
+        }
+    }
+}
