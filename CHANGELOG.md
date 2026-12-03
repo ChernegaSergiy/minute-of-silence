@@ -18,7 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Use a logarithmic scale for the Android headphone volume slider.
-- Android volume priority selects the headphone or general level for the active output without also attenuating the player. Unknown or multiple outputs keep their system volume unchanged. Restore only the active output's captured level; inactive output snapshots are discarded when the ceremony ends.
+- Android volume priority selects the headphone or general level for the active output and removes player attenuation when the system-volume change succeeds; failed system-volume changes fall back to the configured player gain. Unknown or multiple outputs keep their system volume unchanged. Restore only the active output's captured level; inactive output snapshots are discarded when the ceremony ends.
 
 ## [0.12.2] - 2026-11-27
 
