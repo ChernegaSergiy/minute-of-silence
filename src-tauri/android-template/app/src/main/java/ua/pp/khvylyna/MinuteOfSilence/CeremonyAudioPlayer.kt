@@ -92,7 +92,15 @@ class CeremonyAudioPlayer(private val context: Context) {
       id.toULongOrNull()?.let {
         lastEndedCeremony = maxOf(lastEndedCeremony ?: it, it)
       }
-      if (ceremonyId == id) stop()
+      if (ceremonyId != id) return
+      player?.let { restoreSystemVolume(it) }
+      if (capturedVolumes.isNotEmpty()) {
+        Log.w(TAG, "Cannot restore volume for inactive audio outputs")
+      }
+      capturedVolumes.clear()
+      ceremonyId = null
+      volumePriority = false
+      player?.let { applyVolume(it) }
     }
   }
 
