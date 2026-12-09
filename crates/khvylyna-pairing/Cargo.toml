@@ -16,7 +16,7 @@ pake-cpace-embedded = "0.2.2"
 rand = { version = "0.10", default-features = false, features = ["std_rng", "sys_rng"], optional = true }
 rand_core = { version = "0.10.1", default-features = false }
 rand_core_06 = { package = "rand_core", version = "0.6.4", default-features = false }
-sha2 = { version = "=0.11.1", default-features = false }
+sha2 = { version = "=0.11.3", default-features = false }
 tokio = { version = "1.52", default-features = false, features = ["io-util", "net"], optional = true }
 zeroize = { version = "1", default-features = false, features = ["alloc"] }
 
