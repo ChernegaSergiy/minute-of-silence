@@ -159,7 +159,8 @@ class CeremonyAudioPlayer(private val context: Context) {
             next.addOnRoutingChangedListener(routingListener, mainHandler)
           }
           next.setOnCompletionListener { finished(it) }
-          next.setOnErrorListener { finishedPlayer, _, _ ->
+          next.setOnErrorListener { finishedPlayer, what, extra ->
+            Log.e(TAG, "Playback of $name failed: what=$what extra=$extra")
             finished(finishedPlayer)
             true
           }
