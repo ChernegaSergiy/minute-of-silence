@@ -1,3 +1,15 @@
+- version: "0.12.3"
+  date: "2026-12-13"
+  entries:
+    - category: added
+      key: "local_device_discovery"
+    - category: added
+      key: "secure_settings_transfer"
+    - category: added
+      key: "session_receiving_toggle"
+    - category: added
+      key: "incoming_settings_confirmation"
+
 - version: "0.12.2"
   date: "2026-11-27"
   entries:
