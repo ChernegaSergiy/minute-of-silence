@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- A Listen button beside the announcement voice in settings that plays a sample (up to 8 seconds) of the selected voice's announcement on desktop and Android. The button turns into Stop while the sample is playing.
+- The sample uses the current volume slider level, including unsaved changes and adjustments made during playback. On Android, the separate headphone volume applies when enabled. The preview does not change the system volume.
+- The preview is unavailable while a ceremony is active, and a starting ceremony stops any sample already playing.
+
 ## [0.12.4] - 2026-12-13
 
 ### Added
