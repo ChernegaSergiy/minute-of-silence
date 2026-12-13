@@ -216,6 +216,8 @@ impl CeremonyManager {
         }
 
         // 6. Play Audio (Stop previous first)
+        #[cfg(not(target_os = "android"))]
+        self.runtime.voice_preview.stop_all();
         self.runtime.audio.stop();
         let stop_baseline = self.runtime.audio.stop_baseline();
         // A stop pressed while the ceremony was still being set up is replayed here.
