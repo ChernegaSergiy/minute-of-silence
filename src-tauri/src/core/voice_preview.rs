@@ -37,6 +37,7 @@ struct Session {
 
 impl Session {
     fn apply_volume(&mut self, volume: u8, priority: bool) {
+        self.player.set_volume(gain(volume));
         if priority {
             #[cfg(target_os = "windows")]
             let _com = crate::platform::windows::volume::PreviewComApartment::enter();
@@ -45,11 +46,9 @@ impl Session {
                 && platform.set_volume(volume).is_ok()
             {
                 self.previous_volume = Some(original);
-                self.player.set_volume(1.0);
                 return;
             }
         }
-        self.player.set_volume(gain(volume));
         self.restore_volume();
     }
 
