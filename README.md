@@ -173,7 +173,7 @@ minute-of-silence/
 |   |   |   +-- bundle.rs                    # Import/export bundle serialization
 |   |   |   +-- error.rs                     # Configuration and validation errors
 |   |   |   +-- lib.rs                       # Crate root and public exports
-|   |   |   +-- models/                      # Settings, presets, dates, devices and status
+|   |   |   +-- models/                      # Domain data structures (settings, presets, dates, status)
 |   |   |   +-- scheduler.rs                 # Pure scheduling, compensation, and window checks
 |   |   |   \-- voices.rs                    # Audio asset manifest, durations, and block filtering
 |   |   +-- Cargo.toml
