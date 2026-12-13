@@ -150,9 +150,14 @@
       "label": "Volume",
       "description": "Volume level for the ceremony audio."
     },
+    "headphone_volume": {
+      "label": "Separate headphone volume",
+      "description": "Also applies to Bluetooth headphones and some Bluetooth speakers. Unknown outputs use the lower volume.",
+      "level": "Headphone volume"
+    },
     "volume_priority": {
       "label": "Volume priority",
-      "description": "Forces the selected level during the ceremony."
+      "description": "Temporarily sets the active output’s system volume when supported; other outputs use player gain instead."
     },
     "auto_unmute": {
       "label": "Auto-unmute",

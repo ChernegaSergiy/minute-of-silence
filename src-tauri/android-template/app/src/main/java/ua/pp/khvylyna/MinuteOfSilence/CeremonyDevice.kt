@@ -53,9 +53,24 @@ class CeremonyDevice private constructor(private val context: Context) {
       }
       "requestAudioFocus" -> result.put("granted", requestFocus(args.getString("ceremonyId")))
       "releaseAudioFocus" -> releaseFocus(args.getString("ceremonyId"))
-      "enqueueAudio" -> audioPlayer.enqueue(args.getString("name"), args.getDouble("volume").toFloat())
+      "beginAudioCeremony" -> audioPlayer.beginCeremony(
+        args.getString("ceremonyId"), args.getString("generation").toULong()
+      )
+      "endAudioCeremony" -> audioPlayer.endCeremony(args.getString("ceremonyId"))
+      "enqueueAudio" -> audioPlayer.enqueue(
+        args.getString("name"),
+        args.getDouble("volume").toFloat(),
+        if (args.isNull("headphoneVolume")) null else args.getDouble("headphoneVolume").toFloat(),
+        args.optBoolean("volumePriority", false),
+        args.getString("generation").toULong()
+      )
+      "updateAudioVolume" -> audioPlayer.updateVolume(
+        args.getDouble("volume").toFloat(),
+        if (args.isNull("headphoneVolume")) null else args.getDouble("headphoneVolume").toFloat(),
+        args.optBoolean("volumePriority", false)
+      )
       "isAudioIdle" -> result.put("idle", audioPlayer.isIdle())
-      "stopAudio" -> audioPlayer.stop()
+      "stopAudio" -> audioPlayer.stop(args.getString("generation").toULong())
       "getAudioDuration" -> result.put("durationMs", audioPlayer.durationMs(args.getString("name")))
       "postReminder" -> CeremonyNotifications.postReminder(context, args.getString("title"), args.getString("body"))
       "acquireMdnsMulticast" -> acquireMdnsMulticast()

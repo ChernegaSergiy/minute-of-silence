@@ -819,6 +819,7 @@ export default function App() {
                   {selectedNav === "settings" ? (
                     <SettingsTab
                       settings={settings}
+                      isAndroid={platform === "android"}
                       supportsVisualOverlay={supportsVisualOverlay}
                       supportsMediaResumption={supportsMediaResumption}
                       status={status}

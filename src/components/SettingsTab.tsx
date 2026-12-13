@@ -89,6 +89,7 @@ type UpdateSetting = <K extends keyof Settings>(key: K, value: Settings[K]) => v
 
 interface SettingsTabProps {
   settings: Settings;
+  isAndroid: boolean;
   supportsVisualOverlay: boolean;
   supportsMediaResumption: boolean;
   status: StatusSnapshot;
@@ -269,6 +270,7 @@ function SwitchRow({
 
 export default function SettingsTab({
   settings,
+  isAndroid,
   supportsVisualOverlay,
   supportsMediaResumption,
   status,
@@ -749,6 +751,36 @@ export default function SettingsTab({
             </Text>
           </div>
         </div>
+        {isAndroid && (
+          <>
+            <Divider />
+            <SwitchRow
+              id="headphoneVolumeToggle"
+              label={t("controls.headphone_volume.label")}
+              desc={t("controls.headphone_volume.description")}
+              checked={settings.headphoneVolumeEnabled}
+              onChange={(enabled) => onUpdateSetting("headphoneVolumeEnabled", enabled)}
+            />
+            {settings.headphoneVolumeEnabled && (
+              <div>
+                <div className={styles.selectLabel}>{t("controls.headphone_volume.level")}</div>
+                <div className={styles.volumeRow}>
+                  <Slider
+                    className={styles.volumeSlider}
+                    min={0}
+                    max={100}
+                    value={settings.headphoneVolume}
+                    aria-label={t("controls.headphone_volume.level")}
+                    onChange={(_, data) => onUpdateSetting("headphoneVolume", data.value)}
+                  />
+                  <Text size={200} className={styles.volumeValue}>
+                    {settings.headphoneVolume}%
+                  </Text>
+                </div>
+              </div>
+            )}
+          </>
+        )}
       </Card>
 
       <Card className={styles.card}>

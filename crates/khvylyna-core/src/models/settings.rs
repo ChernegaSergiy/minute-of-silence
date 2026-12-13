@@ -54,6 +54,12 @@ pub struct Settings {
     /// Master volume for the ceremony audio (0–100).
     pub volume: u8,
 
+    /// Use a separate player gain for recognized headphones on this Android device.
+    pub headphone_volume_enabled: bool,
+
+    /// Android headphone player gain (0–100), stored locally rather than exported.
+    pub headphone_volume: u8,
+
     /// Pause other media players before the ceremony.
     pub pause_other_players: bool,
 
@@ -132,6 +138,8 @@ impl Default for Settings {
             preset: AudioPreset::VoiceMetronome,
             blocks: AudioPreset::VoiceMetronome.blocks().to_vec(),
             volume: 80,
+            headphone_volume_enabled: false,
+            headphone_volume: 50,
             pause_other_players: true,
             resume_after_ceremony: false,
             show_visual_overlay: true,
@@ -210,6 +218,13 @@ impl Settings {
             return Err(ConfigError::InvalidField {
                 field: "volume",
                 message: "Volume must be between 0 and 100",
+            });
+        }
+
+        if self.headphone_volume > 100 {
+            return Err(ConfigError::InvalidField {
+                field: "headphoneVolume",
+                message: "Headphone volume must be between 0 and 100",
             });
         }
 
