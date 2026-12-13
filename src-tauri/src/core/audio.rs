@@ -182,8 +182,9 @@ impl AudioEngine {
             match step {
                 Step::File(fname) => {
                     let path = self.get_path(&fname)?;
-                    if let Ok(source) = Decoder::new(BufReader::new(File::open(&path)?)) {
-                        player.append(source);
+                    match Decoder::new(BufReader::new(File::open(&path)?)) {
+                        Ok(source) => player.append(source),
+                        Err(e) => log::warn!("Skipping {fname}: failed to decode: {e}"),
                     }
                 }
                 Step::Pause(dur) => {
@@ -199,8 +200,9 @@ impl AudioEngine {
                 Step::Anthem(fname) => {
                     let anthem_path = self.get_path(&fname)?;
                     let _ = self.app_handle.emit("anthem-start", ());
-                    if let Ok(source) = Decoder::new(BufReader::new(File::open(&anthem_path)?)) {
-                        player.append(source);
+                    match Decoder::new(BufReader::new(File::open(&anthem_path)?)) {
+                        Ok(source) => player.append(source),
+                        Err(e) => log::warn!("Skipping {fname}: failed to decode: {e}"),
                     }
                     if self.wait_player_interruptible(&player, start_counter) {
                         let _ = self.app_handle.emit("anthem-end", ());
