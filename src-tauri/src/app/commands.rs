@@ -332,6 +332,79 @@ pub async fn sync_ntp_now(state: State<'_, AppState>) -> Result<StatusSnapshot> 
     Ok(state.get_snapshot())
 }
 
+/// Starts an independent Android announcement sample with the unsaved form levels.
+#[cfg(target_os = "android")]
+#[tauri::command]
+pub async fn start_voice_preview(
+    state: State<'_, AppState>,
+    voice: khvylyna_core::AnnouncementVoice,
+    volume: u8,
+    headphone_volume: Option<u8>,
+    app: AppHandle,
+) -> Result<String> {
+    use khvylyna_core::voices::VoiceAssets;
+    use serde::Deserialize;
+    #[derive(Deserialize)]
+    struct Session {
+        id: String,
+    }
+
+    if state.lock().active_ceremony.is_some() {
+        return Err(crate::AppError::Audio("A ceremony is active".into()));
+    }
+    // Tauri retains mobile channels by ID. Reuse one for the life of the app.
+    static FINISHED: std::sync::OnceLock<tauri::ipc::Channel> = std::sync::OnceLock::new();
+    let finished = FINISHED.get_or_init(|| {
+        tauri::ipc::Channel::new(move |body| {
+            if let tauri::ipc::InvokeResponseBody::Json(json) = body {
+                let event: serde_json::Value = serde_json::from_str(&json)?;
+                app.emit("voice-preview-finished", event)?;
+            }
+            Ok(())
+        })
+    });
+    let session: Session = crate::platform::android::bridge::call_async(
+        "startVoicePreview",
+        serde_json::json!({
+            "name": VoiceAssets::for_voice(voice).announcement,
+            "volume": volume.min(100),
+            "headphoneVolume": headphone_volume.map(|v| v.min(100)),
+            "finished": finished,
+        }),
+    )
+    .await?;
+    Ok(session.id)
+}
+
+/// Applies the current form levels to an existing Android preview.
+#[cfg(target_os = "android")]
+#[tauri::command]
+pub async fn update_voice_preview_volume(
+    id: String,
+    volume: u8,
+    headphone_volume: Option<u8>,
+) -> Result<()> {
+    crate::platform::android::bridge::call_async(
+        "updateVoicePreviewVolume",
+        serde_json::json!({
+            "id": id, "volume": volume.min(100),
+            "headphoneVolume": headphone_volume.map(|v| v.min(100)),
+        }),
+    )
+    .await
+}
+
+/// Stops the specified Android preview without affecting ceremony playback.
+#[cfg(target_os = "android")]
+#[tauri::command]
+pub async fn stop_voice_preview(id: String) -> Result<()> {
+    crate::platform::android::bridge::call_async(
+        "stopVoicePreview",
+        serde_json::json!({ "id": id }),
+    )
+    .await
+}
+
 /// Immediately trigger the ceremony (for testing / demonstration purposes).
 #[tauri::command]
 pub async fn trigger_ceremony_now(app: AppHandle) -> Result<()> {
