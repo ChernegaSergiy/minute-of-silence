@@ -20,8 +20,6 @@ import {
   ClipboardCheckmarkRegular,
   ClipboardRegular,
   Clock20Regular,
-  Play20Regular,
-  Stop20Regular,
   Warning20Regular,
   ClockDismiss20Regular,
 } from "@fluentui/react-icons";
@@ -46,6 +44,7 @@ import {
   unskipNext,
 } from "../utils/api";
 import { t } from "../utils/i18n";
+import VoicePreview from "./VoicePreview";
 import DeviceDiscoveryCard from "./DeviceDiscoveryCard";
 import {
   blocksToSlots,
@@ -290,7 +289,6 @@ export default function SettingsTab({
   onPersonalDatesImported,
 }: SettingsTabProps) {
   const styles = useStyles();
-  const [previewActive, setPreviewActive] = useState(false);
   const voice = voices.find((v) => v.voice === settings.announcementVoice);
   const slots = blocksToSlots(settings.blocks);
   const available = slotAvailability(slots, voice);
@@ -663,14 +661,7 @@ export default function SettingsTab({
             >
               {renderOptions(announcementVoices, announcementVoiceLabel)}
             </Dropdown>
-            <Button
-              type="button"
-              appearance="subtle"
-              icon={previewActive ? <Stop20Regular /> : <Play20Regular />}
-              onClick={() => setPreviewActive((active) => !active)}
-            >
-              {t(previewActive ? "controls.preview.stop" : "controls.preview.listen")}
-            </Button>
+            <VoicePreview />
           </div>
         </div>
         <div className={styles.selectLabel}>{t("controls.constructor.description")}</div>
