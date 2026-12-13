@@ -388,9 +388,13 @@ pub async fn start_voice_preview(
         let _ = headphone_volume;
         let path = crate::core::audio::resolve_audio_path(&app, name)?;
         let runtime = std::sync::Arc::clone(&state.runtime);
-        tauri::async_runtime::spawn_blocking(move || runtime.voice_preview.start(app, path, volume))
-            .await
-            .map_err(|e| crate::AppError::Audio(e.to_string()))?
+        tauri::async_runtime::spawn_blocking(move || {
+            runtime.voice_preview.start(app, path, volume, || {
+                runtime.lock().active_ceremony.is_some()
+            })
+        })
+        .await
+        .map_err(|e| crate::AppError::Audio(e.to_string()))?
     }
 }
 

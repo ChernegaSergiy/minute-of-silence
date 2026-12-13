@@ -52,8 +52,20 @@ pub struct VoicePreview {
 impl VoicePreview {
     /// Starts a sample of the recording at `path`, replacing the current one.
     /// Returns the ID of the new session.
-    pub fn start(&self, app: AppHandle, path: PathBuf, volume: u8) -> Result<String> {
+    ///
+    /// `ceremony_active` is checked under the lock that [`VoicePreview::stop_all`]
+    /// takes, so a sample can never start after the ceremony has silenced them.
+    pub fn start(
+        &self,
+        app: AppHandle,
+        path: PathBuf,
+        volume: u8,
+        ceremony_active: impl FnOnce() -> bool,
+    ) -> Result<String> {
         let mut active = self.lock();
+        if ceremony_active() {
+            return Err(AppError::Audio("A ceremony is active".into()));
+        }
         Self::cancel(active.take());
 
         let id = self.next_id.fetch_add(1, Ordering::SeqCst) + 1;
