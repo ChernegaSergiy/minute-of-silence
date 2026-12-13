@@ -18,16 +18,12 @@ const recordings: Record<AnnouncementVoice, string> = {
 };
 
 interface VoicePreviewProps {
-  voice?: AnnouncementVoice;
-  volume?: number;
-  disabled?: boolean;
+  voice: AnnouncementVoice;
+  volume: number;
+  disabled: boolean;
 }
 
-export default function VoicePreview({
-  voice = "bohdan_hdal",
-  volume = 80,
-  disabled = false,
-}: VoicePreviewProps) {
+export default function VoicePreview({ voice, volume, disabled }: VoicePreviewProps) {
   const player = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
   const [failed, setFailed] = useState(false);
