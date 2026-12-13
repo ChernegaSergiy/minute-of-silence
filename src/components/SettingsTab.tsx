@@ -680,6 +680,9 @@ export default function SettingsTab({
               key={settings.announcementVoice + String(status.ceremonyActive)}
               voice={settings.announcementVoice}
               volume={volumeValue}
+              headphoneVolume={
+                isAndroid && settings.headphoneVolumeEnabled ? settings.headphoneVolume : null
+              }
               disabled={status.ceremonyActive}
             />
           </div>

@@ -1,75 +1,84 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, Caption1 } from "@fluentui/react-components";
 import { Play20Regular, Stop20Regular } from "@fluentui/react-icons";
-import bohdan from "../../src-tauri/audio/announcement.ogg";
-import sonia from "../../src-tauri/audio/announcement_sotnyk.ogg";
-import dania from "../../src-tauri/audio/announcement_khomutovskyi.ogg";
-import radio from "../../src-tauri/audio/announcement_radio_bg.ogg";
-import vinnytsia from "../../src-tauri/audio/announcement_vinnytsia.ogg";
 import type { AnnouncementVoice } from "../types";
+import {
+  onVoicePreviewFinished,
+  startVoicePreview,
+  stopVoicePreview,
+  updateVoicePreviewVolume,
+} from "../utils/api";
 import { t } from "../utils/i18n";
-
-const recordings: Record<AnnouncementVoice, string> = {
-  bohdan_hdal: bohdan,
-  sonia_sotnyk: sonia,
-  dania_khomutovskyi: dania,
-  radio_bg: radio,
-  vinnytsia_city: vinnytsia,
-};
 
 interface VoicePreviewProps {
   voice: AnnouncementVoice;
   volume: number;
+  /** Separate headphone level, or null when it does not apply. */
+  headphoneVolume: number | null;
   disabled: boolean;
 }
 
-export default function VoicePreview({ voice, volume, disabled }: VoicePreviewProps) {
-  const player = useRef<HTMLAudioElement>(null);
+export default function VoicePreview({
+  voice,
+  volume,
+  headphoneVolume,
+  disabled,
+}: VoicePreviewProps) {
+  const session = useRef<string | null>(null);
+  // Sessions that ended before their ID reached the component.
+  const endedEarly = useRef(new Set<string>());
   const [playing, setPlaying] = useState(false);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    if (player.current) player.current.volume = volume / 100;
-  }, [volume]);
-
-  useEffect(() => {
-    const audio = player.current;
-    return () => audio?.pause();
+    const unlisten = onVoicePreviewFinished(({ id, failed: error }) => {
+      if (id !== session.current) {
+        endedEarly.current.add(id);
+        return;
+      }
+      session.current = null;
+      setPlaying(false);
+      setFailed(error);
+    });
+    return () => {
+      void unlisten.then((stop) => stop());
+      const id = session.current;
+      session.current = null;
+      if (id) void stopVoicePreview(id).catch(() => undefined);
+    };
   }, []);
 
-  const toggle = () => {
-    const audio = player.current;
-    if (!audio || disabled) return;
-    if (!audio.paused) {
-      audio.pause();
+  useEffect(() => {
+    const id = session.current;
+    if (id) void updateVoicePreviewVolume(id, volume, headphoneVolume).catch(() => undefined);
+  }, [volume, headphoneVolume]);
+
+  const toggle = async () => {
+    if (disabled) return;
+    const current = session.current;
+    if (current) {
+      await stopVoicePreview(current).catch(() => undefined);
       return;
     }
     setFailed(false);
-    audio.currentTime = 0;
-    void audio.play().catch((error: unknown) => {
-      if (!(error instanceof DOMException && error.name === "AbortError")) setFailed(true);
-    });
+    try {
+      const id = await startVoicePreview(voice, volume, headphoneVolume);
+      if (endedEarly.current.delete(id)) return;
+      session.current = id;
+      setPlaying(true);
+    } catch {
+      setFailed(true);
+    }
   };
 
   return (
     <>
-      <audio
-        ref={player}
-        src={recordings[voice]}
-        preload="none"
-        onPlay={() => setPlaying(true)}
-        onPause={() => setPlaying(false)}
-        onEnded={() => setPlaying(false)}
-        onTimeUpdate={(event) => {
-          if (event.currentTarget.currentTime >= 8) event.currentTarget.pause();
-        }}
-      />
       <Button
         type="button"
         appearance="subtle"
         icon={playing ? <Stop20Regular /> : <Play20Regular />}
         disabled={disabled}
-        onClick={toggle}
+        onClick={() => void toggle()}
       >
         {t(playing ? "controls.preview.stop" : "controls.preview.listen")}
       </Button>
