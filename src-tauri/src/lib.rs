@@ -263,11 +263,8 @@ pub fn run() {
             app::commands::sync_ntp_now,
             app::commands::skip_next,
             app::commands::unskip_next,
-            #[cfg(target_os = "android")]
             app::commands::start_voice_preview,
-            #[cfg(target_os = "android")]
             app::commands::update_voice_preview_volume,
-            #[cfg(target_os = "android")]
             app::commands::stop_voice_preview,
             app::commands::trigger_ceremony_now,
             app::commands::finish_ceremony_now,
