@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.3] - 2026-12-13
+
 ### Added
 - Local network device discovery in settings, with device names, types and IP addresses, plus actions to send settings and copy an IP address.
 - Secure transfer of settings and personal remembrance dates between compatible devices, using a six-digit, single-use pairing code valid for two minutes and an encrypted connection.
