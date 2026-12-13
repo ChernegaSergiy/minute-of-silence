@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.4] - 2026-12-13
+
 ### Added
 - Optional device-local player volume for wired, USB and Bluetooth headphones on Android, including Bluetooth speakers using A2DP, with saved changes applied during playback.
 
