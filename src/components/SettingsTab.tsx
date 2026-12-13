@@ -207,8 +207,23 @@ const useStyles = makeStyles({
     gap: tokens.spacingHorizontalM,
   },
   previewRow: {
-    flexWrap: "wrap",
-    rowGap: tokens.spacingVerticalXS,
+    display: "grid",
+    gridTemplateColumns: "minmax(0, 1fr) auto",
+    alignItems: "center",
+    columnGap: tokens.spacingHorizontalM,
+    rowGap: tokens.spacingVerticalS,
+    "& > [role=alert]": {
+      gridColumn: "1 / -1",
+    },
+    "@media (max-width: 600px)": {
+      gridTemplateColumns: "minmax(0, 1fr)",
+      "& > button": {
+        minHeight: "44px",
+      },
+    },
+  },
+  previewDropdown: {
+    minWidth: 0,
   },
   volumeSlider: {
     flex: 1,
@@ -650,9 +665,9 @@ export default function SettingsTab({
         </Text>
         <div className={styles.selectRow}>
           <div className={styles.selectLabel}>{t("controls.voice.label")}</div>
-          <div className={mergeClasses(styles.volumeRow, styles.previewRow)}>
+          <div className={styles.previewRow}>
             <Dropdown
-              className={styles.dropdown}
+              className={styles.previewDropdown}
               value={announcementVoiceLabel(settings.announcementVoice)}
               selectedOptions={[settings.announcementVoice]}
               onOptionSelect={(_, data) =>
