@@ -64,3 +64,22 @@ fn get_endpoint() -> Result<IAudioEndpointVolume> {
         Ok(endpoint)
     }
 }
+
+/// Keeps Core Audio available on a preview worker thread for a volume operation.
+pub(crate) struct PreviewComApartment(bool);
+
+impl PreviewComApartment {
+    pub(crate) fn enter() -> Self {
+        use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
+        // An existing STA can also use Core Audio. Only successful calls need balancing.
+        Self(unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }.is_ok())
+    }
+}
+
+impl Drop for PreviewComApartment {
+    fn drop(&mut self) {
+        if self.0 {
+            unsafe { windows::Win32::System::Com::CoUninitialize() };
+        }
+    }
+}

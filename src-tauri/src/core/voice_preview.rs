@@ -30,8 +30,46 @@ const START_TIMEOUT: Duration = Duration::from_secs(5);
 
 struct Session {
     id: u64,
+    previous_volume: Option<u8>,
     player: Arc<Player>,
     cancelled: Arc<AtomicBool>,
+}
+
+impl Session {
+    fn apply_volume(&mut self, volume: u8, priority: bool) {
+        if priority {
+            #[cfg(target_os = "windows")]
+            let _com = crate::platform::windows::volume::PreviewComApartment::enter();
+            let platform = crate::platform::get_platform();
+            if let Some(original) = self.previous_volume.or_else(|| platform.get_volume().ok())
+                && platform.set_volume(volume).is_ok()
+            {
+                self.previous_volume = Some(original);
+                self.player.set_volume(1.0);
+                return;
+            }
+        }
+        self.player.set_volume(gain(volume));
+        self.restore_volume();
+    }
+
+    fn restore_volume(&mut self) {
+        let Some(original) = self.previous_volume else {
+            return;
+        };
+        #[cfg(target_os = "windows")]
+        let _com = crate::platform::windows::volume::PreviewComApartment::enter();
+        match crate::platform::get_platform().set_volume(original) {
+            Ok(()) => self.previous_volume = None,
+            Err(error) => log::warn!("Failed to restore volume after voice preview: {error}"),
+        }
+    }
+}
+
+impl Drop for Session {
+    fn drop(&mut self) {
+        self.restore_volume();
+    }
 }
 
 impl std::fmt::Debug for Session {
@@ -45,7 +83,7 @@ impl std::fmt::Debug for Session {
 /// Owns at most one playing sample.
 #[derive(Debug, Default)]
 pub struct VoicePreview {
-    active: Mutex<Option<Session>>,
+    active: Arc<Mutex<Option<Session>>>,
     next_id: AtomicU64,
 }
 
@@ -60,6 +98,7 @@ impl VoicePreview {
         app: AppHandle,
         path: PathBuf,
         volume: u8,
+        priority: bool,
         ceremony_active: impl FnOnce() -> bool,
     ) -> Result<String> {
         let mut active = self.lock();
@@ -72,7 +111,7 @@ impl VoicePreview {
         let cancelled = Arc::new(AtomicBool::new(false));
         let (ready_tx, ready_rx) = mpsc::channel();
         let thread_cancelled = Arc::clone(&cancelled);
-        let thread_app = app.clone();
+        let sessions = Arc::clone(&self.active);
 
         thread::spawn(move || {
             let sink = match DeviceSinkBuilder::open_default_sink() {
@@ -84,17 +123,24 @@ impl VoicePreview {
                     return;
                 }
             };
-            let player = match prepare(&sink, &path, volume) {
+            let player = match prepare(&sink, &path) {
                 Ok(player) => player,
                 Err(error) => {
                     let _ = ready_tx.send(Err(error));
                     return;
                 }
             };
-            let _ = ready_tx.send(Ok(Arc::clone(&player)));
+            if ready_tx.send(Ok(Arc::clone(&player))).is_err() {
+                return;
+            }
             wait(&player, &thread_cancelled);
             drop(sink);
-            let _ = thread_app.emit(
+            let mut active = sessions.lock().expect("voice preview mutex poisoned");
+            if active.as_ref().is_some_and(|session| session.id == id) {
+                active.take();
+            }
+            drop(active);
+            let _ = app.emit(
                 "voice-preview-finished",
                 json!({ "id": id.to_string(), "failed": false }),
             );
@@ -103,18 +149,22 @@ impl VoicePreview {
         let player = ready_rx
             .recv_timeout(START_TIMEOUT)
             .map_err(|_| AppError::Audio("Timed out opening the audio device".into()))??;
-        *active = Some(Session {
+        let mut session = Session {
+            previous_volume: None,
             id,
             player,
             cancelled,
-        });
+        };
+        session.apply_volume(volume, priority);
+        session.player.play();
+        *active = Some(session);
         Ok(id.to_string())
     }
 
     /// Applies a new level to the sample with the given ID, if it still plays.
-    pub fn set_volume(&self, id: &str, volume: u8) {
-        if let Some(session) = self.lock().as_ref().filter(|s| matches_id(s, id)) {
-            session.player.set_volume(gain(volume));
+    pub fn set_volume(&self, id: &str, volume: u8, priority: bool) {
+        if let Some(session) = self.lock().as_mut().filter(|s| matches_id(s, id)) {
+            session.apply_volume(volume, priority);
         }
     }
 
@@ -151,13 +201,9 @@ fn gain(volume: u8) -> f32 {
     f32::from(volume.min(100)) / 100.0
 }
 
-fn prepare(
-    sink: &rodio::stream::MixerDeviceSink,
-    path: &PathBuf,
-    volume: u8,
-) -> Result<Arc<Player>> {
+fn prepare(sink: &rodio::stream::MixerDeviceSink, path: &PathBuf) -> Result<Arc<Player>> {
     let player = Arc::new(Player::connect_new(sink.mixer()));
-    player.set_volume(gain(volume));
+    player.pause();
     let source = Decoder::new(BufReader::new(File::open(path)?))
         .map_err(|e| AppError::Audio(format!("Failed to decode the sample: {e}")))?;
     player.append(source);

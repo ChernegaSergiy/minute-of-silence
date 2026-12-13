@@ -344,12 +344,17 @@ pub async fn start_voice_preview(
     voice: khvylyna_core::AnnouncementVoice,
     volume: u8,
     headphone_volume: Option<u8>,
+    volume_priority: Option<bool>,
 ) -> Result<String> {
     if state.lock().active_ceremony.is_some() {
         return Err(crate::AppError::Audio("A ceremony is active".into()));
     }
     let name = khvylyna_core::voices::VoiceAssets::for_voice(voice).announcement;
     let volume = volume.min(100);
+    #[cfg(target_os = "android")]
+    let _ = volume_priority;
+    #[cfg(not(target_os = "android"))]
+    let volume_priority = volume_priority.unwrap_or_default();
 
     #[cfg(target_os = "android")]
     {
@@ -389,9 +394,11 @@ pub async fn start_voice_preview(
         let path = crate::core::audio::resolve_audio_path(&app, name)?;
         let runtime = std::sync::Arc::clone(&state.runtime);
         tauri::async_runtime::spawn_blocking(move || {
-            runtime.voice_preview.start(app, path, volume, || {
-                runtime.lock().active_ceremony.is_some()
-            })
+            runtime
+                .voice_preview
+                .start(app, path, volume, volume_priority, || {
+                    runtime.lock().active_ceremony.is_some()
+                })
         })
         .await
         .map_err(|e| crate::AppError::Audio(e.to_string()))?
@@ -405,8 +412,13 @@ pub async fn update_voice_preview_volume(
     id: String,
     volume: u8,
     headphone_volume: Option<u8>,
+    volume_priority: Option<bool>,
 ) -> Result<()> {
     let volume = volume.min(100);
+    #[cfg(target_os = "android")]
+    let _ = volume_priority;
+    #[cfg(not(target_os = "android"))]
+    let volume_priority = volume_priority.unwrap_or_default();
 
     #[cfg(target_os = "android")]
     {
@@ -424,7 +436,7 @@ pub async fn update_voice_preview_volume(
     #[cfg(not(target_os = "android"))]
     {
         let _ = headphone_volume;
-        state.voice_preview.set_volume(&id, volume);
+        state.voice_preview.set_volume(&id, volume, volume_priority);
         Ok(())
     }
 }

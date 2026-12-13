@@ -94,6 +94,9 @@ impl CeremonyManager {
         if let Some(started) = started {
             crate::platform::android::headless::remember_start(started);
         }
+        // Restore any preview volume before the ceremony captures the system level.
+        #[cfg(not(target_os = "android"))]
+        self.runtime.voice_preview.stop_all();
         // 2. Setup flag animation listeners if conditions are met
         #[cfg(desktop)]
         let should_show_flag = {
@@ -216,8 +219,6 @@ impl CeremonyManager {
         }
 
         // 6. Play Audio (Stop previous first)
-        #[cfg(not(target_os = "android"))]
-        self.runtime.voice_preview.stop_all();
         self.runtime.audio.stop();
         let stop_baseline = self.runtime.audio.stop_baseline();
         // A stop pressed while the ceremony was still being set up is replayed here.
