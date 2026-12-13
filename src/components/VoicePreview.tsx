@@ -26,6 +26,8 @@ export default function VoicePreview({
   volumePriority,
   disabled,
 }: VoicePreviewProps) {
+  const pending = useRef(false);
+  const levels = useRef({ volume, headphoneVolume, volumePriority });
   const session = useRef<string | null>(null);
   // Sessions that ended before their ID reached the component.
   const endedEarly = useRef(new Set<string>());
@@ -44,6 +46,7 @@ export default function VoicePreview({
     });
     return () => {
       void unlisten.then((stop) => stop());
+      pending.current = false;
       const id = session.current;
       session.current = null;
       if (id) void stopVoicePreview(id).catch(() => undefined);
@@ -52,24 +55,37 @@ export default function VoicePreview({
 
   useEffect(() => {
     const id = session.current;
+    levels.current = { volume, headphoneVolume, volumePriority };
     if (id) void updateVoicePreviewVolume(id, volume, headphoneVolume, volumePriority).catch(() => undefined);
   }, [volume, headphoneVolume, volumePriority]);
 
   const toggle = async () => {
-    if (disabled) return;
+    if (disabled || pending.current) return;
     const current = session.current;
     if (current) {
       await stopVoicePreview(current).catch(() => undefined);
       return;
     }
+    pending.current = true;
     setFailed(false);
     try {
       const id = await startVoicePreview(voice, volume, headphoneVolume, volumePriority);
+      if (!pending.current) {
+        await stopVoicePreview(id);
+        return;
+      }
       if (endedEarly.current.delete(id)) return;
       session.current = id;
       setPlaying(true);
+      const latest = levels.current;
+      if (latest.volume !== volume || latest.headphoneVolume !== headphoneVolume ||
+          latest.volumePriority !== volumePriority) {
+        await updateVoicePreviewVolume(id, latest.volume, latest.headphoneVolume, latest.volumePriority);
+      }
     } catch {
-      setFailed(true);
+      if (pending.current) setFailed(true);
+    } finally {
+      pending.current = false;
     }
   };
 
