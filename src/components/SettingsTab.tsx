@@ -20,6 +20,7 @@ import {
   ClipboardCheckmarkRegular,
   ClipboardRegular,
   Clock20Regular,
+  Play20Regular,
   Warning20Regular,
   ClockDismiss20Regular,
 } from "@fluentui/react-icons";
@@ -204,6 +205,10 @@ const useStyles = makeStyles({
     display: "flex",
     alignItems: "center",
     gap: tokens.spacingHorizontalM,
+  },
+  previewRow: {
+    flexWrap: "wrap",
+    rowGap: tokens.spacingVerticalXS,
   },
   volumeSlider: {
     flex: 1,
@@ -645,7 +650,7 @@ export default function SettingsTab({
         </Text>
         <div className={styles.selectRow}>
           <div className={styles.selectLabel}>{t("controls.voice.label")}</div>
-          <div className={styles.volumeRow}>
+          <div className={mergeClasses(styles.volumeRow, styles.previewRow)}>
             <Dropdown
               className={styles.dropdown}
               value={announcementVoiceLabel(settings.announcementVoice)}
@@ -656,6 +661,9 @@ export default function SettingsTab({
             >
               {renderOptions(announcementVoices, announcementVoiceLabel)}
             </Dropdown>
+            <Button type="button" appearance="subtle" icon={<Play20Regular />}>
+              {t("controls.preview.listen")}
+            </Button>
           </div>
         </div>
         <div className={styles.selectLabel}>{t("controls.constructor.description")}</div>
