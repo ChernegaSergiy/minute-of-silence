@@ -168,20 +168,26 @@ Artifacts are written to `src-tauri/target/release/bundle/`.
 ```
 minute-of-silence/
 +-- crates/
-|   \-- khvylyna-core/                       # Shared core domain, models, scheduler & contracts (no_std)
-|       +-- src/
-|       |   +-- bundle.rs                    # Import/export bundle serialization
-|       |   +-- error.rs                     # Configuration and validation errors
-|       |   +-- lib.rs                       # Crate root and public exports
-|       |   +-- models/                      # Domain data structures (settings, presets, dates, status)
-|       |   +-- scheduler.rs                 # Pure scheduling, compensation, and window checks
-|       |   \-- voices.rs                    # Audio asset manifest, durations, and block filtering
-|       +-- Cargo.toml
-|       \-- README.md
+|   +-- khvylyna-core/                       # Shared core domain, models, scheduler & contracts (no_std)
+|   |   +-- src/
+|   |   |   +-- bundle.rs                    # Import/export bundle serialization
+|   |   |   +-- error.rs                     # Configuration and validation errors
+|   |   |   +-- lib.rs                       # Crate root and public exports
+|   |   |   +-- models/                      # Settings, presets, dates, devices and status
+|   |   |   +-- scheduler.rs                 # Pure scheduling, compensation, and window checks
+|   |   |   \-- voices.rs                    # Audio asset manifest, durations, and block filtering
+|   |   +-- Cargo.toml
+|   |   \-- README.md
+|   \-- khvylyna-pairing/                    # Authenticated, encrypted settings transfer
+|       +-- src/                             # Pairing codes, key exchange, protocol and transport
+|       +-- examples/                        # Pairing test vector generator
+|       +-- tests/                           # Protocol tests and reference vectors
+|       \-- Cargo.toml
 +-- src/                                     # TypeScript frontend (Vite)
 |   +-- components/                          # React tab and overlay components
 |   |   +-- AboutTab.tsx                     # About application tab
 |   |   +-- ChangelogTab.tsx                 # Changelog and version history UI
+|   |   +-- DeviceDiscoveryCard.tsx          # Local device discovery, pairing and settings transfer
 |   |   +-- Overlay.tsx                      # Active ceremony overlay component
 |   |   +-- PersonalDatesTab.tsx             # Personal remembrance dates management
 |   |   +-- SettingsTab.tsx                  # Main settings interface
@@ -195,6 +201,8 @@ minute-of-silence/
 |   |   +-- i18n.ts                          # Localization configuration
 |   |   +-- nearbyDateSelection.ts           # Weighted proximity algorithm for personal dates
 |   |   +-- presetBlocks.ts                  # Ceremony constructor slots mapped to the stored blocks
+|   |   +-- presetBlocks.test.ts             # Ceremony block mapping tests
+|   |   +-- settingsChanged.test.ts          # Unsaved settings detection tests
 |   |   \-- settingsChanged.ts               # Unsaved settings detection
 |   +-- App.tsx                              # Root container, layout, and event handlers
 |   +-- main.tsx                             # React mounting entry point
@@ -202,17 +210,25 @@ minute-of-silence/
 |   +-- types.gen.ts                         # Generated TypeScript interfaces from khvylyna-core
 |   \-- types.ts                             # Shared type definitions mirroring Rust
 +-- src-tauri/
+|   +-- android-template/                    # Native Android app, Kotlin tests and build templates
+|   |   \-- app/src/main/                    # Kotlin ceremony service, alarms, playback and volume routing
+|   +-- locales/                             # Backend translations for tray menus and notifications
+|   +-- Strings/                             # Localized Windows package resources
 |   +-- capabilities/                        # Tauri v2 application permissions configuration
 |   +-- src/
 |   |   +-- app/                             # Tauri application modules
 |   |   |   +-- mod.rs
 |   |   |   +-- apng.rs                      # Pure-Rust APNG decoder for progress ring
 |   |   |   +-- commands.rs                  # Tauri IPC command handlers
+|   |   |   +-- notification_actions.rs      # Skip and restore actions from Android notifications
 |   |   |   \-- tray.rs                      # System tray menu and setup
 |   |   +-- core/                            # Runtime orchestration
 |   |   |   +-- mod.rs
 |   |   |   +-- audio.rs                     # Audio engine orchestration (rodio)
 |   |   |   +-- ceremony.rs                  # Ceremony flow and state management
+|   |   |   +-- mdns.rs                      # Local network device discovery
+|   |   |   +-- peer_sync.rs                 # Encrypted settings transfer between paired devices
+|   |   |   +-- receiving.rs                 # Session-scoped receiving and pairing codes
 |   |   |   +-- ntp_service.rs               # NTP time synchronization and offset caching
 |   |   |   +-- scheduler.rs                 # Precise daily scheduler check loop
 |   |   |   \-- settings.rs                  # Application configuration load/save
@@ -221,7 +237,7 @@ minute-of-silence/
 |   |   |   +-- windows/
 |   |   |   |   +-- mod.rs
 |   |   |   |   +-- autostart.rs             # Windows startup shortcuts management
-|   |   |   |   +-- media.rs                 # Windows media controls muting/restoring
+|   |   |   |   +-- media.rs                 # Pause and resume Windows media sessions
 |   |   |   |   +-- notifications.rs         # Windows MSIX toast notifications
 |   |   |   |   +-- power.rs                 # Windows power state/sleep event handlers
 |   |   |   |   +-- theme.rs                 # Windows system dark theme detection
@@ -235,7 +251,7 @@ minute-of-silence/
 |   |   |   +-- macos/
 |   |   |   |   +-- mod.rs
 |   |   |   |   +-- autostart.rs             # macOS autostart via tauri_plugin_autostart
-|   |   |   |   +-- media.rs                 # macOS media player keys muting
+|   |   |   |   +-- media.rs                 # Pause and resume macOS players via AppleScript
 |   |   |   |   +-- now_playing.rs           # macOS now playing info via MediaPlayer framework
 |   |   |   |   +-- now_playing.m            # Objective-C bridge for now-playing session detection
 |   |   |   |   +-- theme.m                  # ObjC helper for system theme detection
@@ -267,12 +283,18 @@ minute-of-silence/
 |   \-- images/                              # Documentation images (screenshots)
 +-- public/                                  # Static assets (logo, etc.)
 +-- .github/
-|   +-- workflows/ci.yml                     # CI/CD pipeline (lint, test, build)
+|   +-- workflows/                           # CI, releases, Android builds and Linux packaging
 |   +-- ISSUE_TEMPLATE/                      # Bug report and feature request forms
 |   \-- dependabot.yml                       # Automated dependency updates
++-- flatpak/                                 # Flatpak manifest and application metadata
++-- snap/                                    # Snapcraft packaging and desktop assets
++-- Assets/                                  # Windows package icons and tile artwork
++-- appxmanifest.xml                         # Windows MSIX package manifest
++-- winapp.yaml                              # Windows packaging configuration
++-- CHANGELOG.yaml                           # Release entries and translation keys for the Changelog tab
 +-- CHANGELOG.md
 +-- CONTRIBUTING.md
-\-- index.html                               # App shell with embedded CSS
+\-- index.html                               # HTML entry point for the React app
 ```
 
 ## Contributing
