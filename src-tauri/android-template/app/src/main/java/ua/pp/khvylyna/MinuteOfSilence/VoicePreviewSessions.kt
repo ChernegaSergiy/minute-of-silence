@@ -5,7 +5,7 @@ import java.util.UUID
 /** Owns at most one sample. All callbacks, including ceremony starts, share this lock. */
 internal class VoicePreviewSessions {
   interface Sample {
-    fun setVolume(volume: Float, headphones: Float?)
+    fun setVolume(volume: Float, headphones: Float?, priority: Boolean)
     fun close()
   }
 
@@ -24,8 +24,8 @@ internal class VoicePreviewSessions {
   }
 
   @Synchronized
-  fun volume(id: String, volume: Float, headphones: Float?) {
-    active?.takeIf { it.id == id }?.sample?.setVolume(volume, headphones)
+  fun volume(id: String, volume: Float, headphones: Float?, priority: Boolean) {
+    active?.takeIf { it.id == id }?.sample?.setVolume(volume, headphones, priority)
   }
 
   @Synchronized

@@ -351,9 +351,6 @@ pub async fn start_voice_preview(
     }
     let name = khvylyna_core::voices::VoiceAssets::for_voice(voice).announcement;
     let volume = volume.min(100);
-    #[cfg(target_os = "android")]
-    let _ = volume_priority;
-    #[cfg(not(target_os = "android"))]
     let volume_priority = volume_priority.unwrap_or_default();
 
     #[cfg(target_os = "android")]
@@ -381,6 +378,7 @@ pub async fn start_voice_preview(
                 "name": name,
                 "volume": volume,
                 "headphoneVolume": headphone_volume.map(|v| v.min(100)),
+                "volumePriority": volume_priority,
                 "finished": finished,
             }),
         )
@@ -415,9 +413,6 @@ pub async fn update_voice_preview_volume(
     volume_priority: Option<bool>,
 ) -> Result<()> {
     let volume = volume.min(100);
-    #[cfg(target_os = "android")]
-    let _ = volume_priority;
-    #[cfg(not(target_os = "android"))]
     let volume_priority = volume_priority.unwrap_or_default();
 
     #[cfg(target_os = "android")]
@@ -428,6 +423,7 @@ pub async fn update_voice_preview_volume(
             serde_json::json!({
                 "id": id, "volume": volume,
                 "headphoneVolume": headphone_volume.map(|v| v.min(100)),
+                "volumePriority": volume_priority,
             }),
         )
         .await

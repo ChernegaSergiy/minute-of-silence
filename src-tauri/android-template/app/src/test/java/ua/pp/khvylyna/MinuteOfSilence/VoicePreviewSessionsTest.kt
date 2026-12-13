@@ -6,10 +6,10 @@ import org.junit.Test
 class VoicePreviewSessionsTest {
   private class Sample : VoicePreviewSessions.Sample {
     var closed = false
-    var levels: Pair<Float, Float?>? = null
+    var levels: Triple<Float, Float?, Boolean>? = null
     override fun close() { closed = true }
-    override fun setVolume(volume: Float, headphones: Float?) {
-      levels = Pair(volume, headphones)
+    override fun setVolume(volume: Float, headphones: Float?, priority: Boolean) {
+      levels = Triple(volume, headphones, priority)
     }
   }
 
@@ -24,12 +24,12 @@ class VoicePreviewSessionsTest {
     val oldId = start(first)
     val next = Sample()
     val id = start(next)
-    sessions.volume(id, 0.8f, 0.5f)
-    sessions.volume(oldId, 0f, null)
+    sessions.volume(id, 0.8f, 0.5f, true)
+    sessions.volume(oldId, 0f, null, false)
     sessions.finish(oldId)
     assertTrue(first.closed)
     assertFalse(next.closed)
-    assertEquals(Pair(0.8f, 0.5f), next.levels)
+    assertEquals(Triple(0.8f, 0.5f, true), next.levels)
     sessions.finish(id, true)
     sessions.finish(id)
     assertTrue(next.closed)

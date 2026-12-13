@@ -47,6 +47,7 @@ class StartVoicePreviewArgs {
   lateinit var name: String
   var volume: Int = 0
   var headphoneVolume: Int? = null
+  var volumePriority: Boolean = false
   lateinit var finished: Channel
 }
 
@@ -55,6 +56,7 @@ class VoicePreviewVolumeArgs {
   lateinit var id: String
   var volume: Int = 0
   var headphoneVolume: Int? = null
+  var volumePriority: Boolean = false
 }
 
 @InvokeArg
@@ -85,10 +87,10 @@ class CeremonyPlugin(private val activity: Activity) : Plugin(activity) {
       val args = invoke.parseArgs(StartVoicePreviewArgs::class.java)
       val sessions = previews
       val id = sessions.start({ sessionId ->
-        val sample = VoicePreviewPlayer()
+        val sample = VoicePreviewPlayer(activity.applicationContext, sessionId)
         try {
-          sample.start(activity.applicationContext, args.name, args.volume / 100f,
-            args.headphoneVolume?.div(100f)) { failed -> sessions.finish(sessionId, failed) }
+          sample.start(args.name, args.volume / 100f,
+            args.headphoneVolume?.div(100f), args.volumePriority) { failed -> sessions.finish(sessionId, failed) }
           sample
         } catch (error: Exception) {
           sample.close()
@@ -109,7 +111,7 @@ class CeremonyPlugin(private val activity: Activity) : Plugin(activity) {
   @Command
   fun updateVoicePreviewVolume(invoke: Invoke) {
     val args = invoke.parseArgs(VoicePreviewVolumeArgs::class.java)
-    previews.volume(args.id, args.volume / 100f, args.headphoneVolume?.div(100f))
+    previews.volume(args.id, args.volume / 100f, args.headphoneVolume?.div(100f), args.volumePriority)
     invoke.resolve()
   }
 
