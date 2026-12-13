@@ -132,7 +132,8 @@
     },
     "preview": {
       "listen": "Listen",
-      "stop": "Stop"
+      "stop": "Stop",
+      "error": "Could not play the preview."
     },
     "voice": {
       "label": "Announcement voice",
