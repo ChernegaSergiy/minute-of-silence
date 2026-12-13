@@ -22,6 +22,7 @@ import java.util.ArrayDeque
  * player is idle and stops it. The files are read from the APK assets.
  */
 class CeremonyAudioPlayer(private val context: Context) {
+  internal val previews = VoicePreviewSessions()
   private val lock = Any()
   private val queue = ArrayDeque<String>()
   private var player: MediaPlayer? = null
@@ -79,6 +80,7 @@ class CeremonyAudioPlayer(private val context: Context) {
       if (lastStartedGeneration?.let { playbackGeneration <= it } == true) return
       if (lastStoppedGeneration?.let { playbackGeneration < it } == true) return
       stop()
+      previews.beginCeremony(id)
       volumeController.begin(id)
       generation = playbackGeneration
       lastStartedGeneration = playbackGeneration
@@ -91,6 +93,7 @@ class CeremonyAudioPlayer(private val context: Context) {
       id.toULongOrNull()?.let {
         lastEndedCeremony = maxOf(lastEndedCeremony ?: it, it)
       }
+      previews.endCeremony(id)
       if (volumeController.ceremonyId != id) return
       player?.let { restoreSystemVolume(it) }
       volumeController.clear()

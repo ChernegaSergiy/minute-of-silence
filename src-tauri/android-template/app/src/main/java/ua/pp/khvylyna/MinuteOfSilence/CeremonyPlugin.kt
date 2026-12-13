@@ -42,6 +42,26 @@ class NotificationActionHandlerArgs {
   lateinit var handler: Channel
 }
 
+@InvokeArg
+class StartVoicePreviewArgs {
+  lateinit var name: String
+  var volume: Int = 0
+  var headphoneVolume: Int? = null
+  lateinit var finished: Channel
+}
+
+@InvokeArg
+class VoicePreviewVolumeArgs {
+  lateinit var id: String
+  var volume: Int = 0
+  var headphoneVolume: Int? = null
+}
+
+@InvokeArg
+class StopVoicePreviewArgs {
+  lateinit var id: String
+}
+
 private const val NOTIFICATIONS_ALIAS = "notifications"
 private const val PERMISSION_PREFS = "ceremony_permissions"
 private const val KEY_NOTIFICATIONS_ASKED = "notificationsAsked"
@@ -56,6 +76,50 @@ private const val KEY_NOTIFICATIONS_ASKED = "notificationsAsked"
   ]
 )
 class CeremonyPlugin(private val activity: Activity) : Plugin(activity) {
+  private val previews get() = CeremonyDevice.install(activity).previews
+
+  /** Returns the session ID on start; the channel reports its terminal state. */
+  @Command
+  fun startVoicePreview(invoke: Invoke) {
+    try {
+      val args = invoke.parseArgs(StartVoicePreviewArgs::class.java)
+      val sessions = previews
+      val id = sessions.start({ sessionId ->
+        val sample = VoicePreviewPlayer()
+        try {
+          sample.start(activity.applicationContext, args.name, args.volume / 100f,
+            args.headphoneVolume?.div(100f)) { failed -> sessions.finish(sessionId, failed) }
+          sample
+        } catch (error: Exception) {
+          sample.close()
+          throw error
+        }
+      }) { sessionId, failed ->
+        // A closed WebView must never interrupt native ceremony startup.
+        runCatching { args.finished.sendObject(mapOf("id" to sessionId, "failed" to failed)) }
+          .onFailure { android.util.Log.w("VoicePreview", "Failed to notify the WebView", it) }
+      }
+      invoke.resolve(JSObject().apply { put("id", id) })
+    } catch (error: Exception) {
+      invoke.reject("Failed to start voice preview", error)
+    }
+  }
+
+  /** Updates the levels of the matching preview while it is playing. */
+  @Command
+  fun updateVoicePreviewVolume(invoke: Invoke) {
+    val args = invoke.parseArgs(VoicePreviewVolumeArgs::class.java)
+    previews.volume(args.id, args.volume / 100f, args.headphoneVolume?.div(100f))
+    invoke.resolve()
+  }
+
+  /** Releases the matching sample, including its routing listener and timeout. */
+  @Command
+  fun stopVoicePreview(invoke: Invoke) {
+    previews.finish(invoke.parseArgs(StopVoicePreviewArgs::class.java).id)
+    invoke.resolve()
+  }
+
   /** Stores the ceremony schedule, sets the wake-up alarm and runs the service while it is on. */
   @Command
   fun configureSchedule(invoke: Invoke) {

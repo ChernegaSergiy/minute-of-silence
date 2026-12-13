@@ -24,6 +24,8 @@ class CeremonyDevice private constructor(private val context: Context) {
 
   private val audioPlayer = CeremonyAudioPlayer(context)
 
+  internal val previews get() = audioPlayer.previews
+
   private external fun connectNative(dataDir: String, language: String)
   external fun startSchedulerNative()
   external fun handleNotificationActionNative(action: String, targetDate: String): String
