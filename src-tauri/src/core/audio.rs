@@ -340,49 +340,53 @@ impl AudioEngine {
         VoiceAssets::for_voice(voice).bell.to_string()
     }
 
-    /// Resolves the absolute path to an audio resource using Tauri's path resolver.
-    /// Works on all platforms: EXE, MSI, MSIX, AppImage, Snap.
     #[cfg(not(target_os = "android"))]
     fn get_path(&self, filename: &str) -> Result<PathBuf> {
-        let resource_path = format!("audio/{}", filename);
-
-        // 1. Try Tauri's standard resource resolver
-        let tauri_path = self
-            .app_handle
-            .path()
-            .resolve(&resource_path, tauri::path::BaseDirectory::Resource)
-            .ok();
-
-        // 2. Try relative to the executable (common in Snap bin/)
-        let exe_path = std::env::current_exe()
-            .ok()
-            .and_then(|p| p.parent().map(|d| d.join("audio").join(filename)));
-
-        // 3. Try hardcoded Snap layout path (as a last resort)
-        let layout_path = Some(PathBuf::from(format!(
-            "/usr/lib/minute-of-silence/audio/{}",
-            filename
-        )));
-
-        let candidates = vec![tauri_path, exe_path, layout_path];
-
-        for candidate in candidates.into_iter().flatten() {
-            if candidate.exists() {
-                log::info!("Found audio at: {:?}", candidate);
-                return Ok(candidate);
-            }
-            log::debug!("Audio not found at: {:?}", candidate);
-        }
-
-        log::error!(
-            "Audio resource {} not found in any candidate path",
-            filename
-        );
-        Err(AppError::Audio(format!(
-            "Audio file not found: {}",
-            filename
-        )))
+        resolve_audio_path(&self.app_handle, filename)
     }
+}
+
+/// Resolves the absolute path to an audio resource using Tauri's path resolver.
+/// Works on all platforms: EXE, MSI, MSIX, AppImage, Snap.
+#[cfg(not(target_os = "android"))]
+pub(crate) fn resolve_audio_path(app: &AppHandle, filename: &str) -> Result<PathBuf> {
+    let resource_path = format!("audio/{}", filename);
+
+    // 1. Try Tauri's standard resource resolver
+    let tauri_path = app
+        .path()
+        .resolve(&resource_path, tauri::path::BaseDirectory::Resource)
+        .ok();
+
+    // 2. Try relative to the executable (common in Snap bin/)
+    let exe_path = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|d| d.join("audio").join(filename)));
+
+    // 3. Try hardcoded Snap layout path (as a last resort)
+    let layout_path = Some(PathBuf::from(format!(
+        "/usr/lib/minute-of-silence/audio/{}",
+        filename
+    )));
+
+    let candidates = vec![tauri_path, exe_path, layout_path];
+
+    for candidate in candidates.into_iter().flatten() {
+        if candidate.exists() {
+            log::info!("Found audio at: {:?}", candidate);
+            return Ok(candidate);
+        }
+        log::debug!("Audio not found at: {:?}", candidate);
+    }
+
+    log::error!(
+        "Audio resource {} not found in any candidate path",
+        filename
+    );
+    Err(AppError::Audio(format!(
+        "Audio file not found: {}",
+        filename
+    )))
 }
 
 impl CeremonyAudioBackend for AudioEngine {
