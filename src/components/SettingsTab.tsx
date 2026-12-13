@@ -21,6 +21,7 @@ import {
   ClipboardRegular,
   Clock20Regular,
   Play20Regular,
+  Stop20Regular,
   Warning20Regular,
   ClockDismiss20Regular,
 } from "@fluentui/react-icons";
@@ -289,6 +290,7 @@ export default function SettingsTab({
   onPersonalDatesImported,
 }: SettingsTabProps) {
   const styles = useStyles();
+  const [previewActive, setPreviewActive] = useState(false);
   const voice = voices.find((v) => v.voice === settings.announcementVoice);
   const slots = blocksToSlots(settings.blocks);
   const available = slotAvailability(slots, voice);
@@ -661,8 +663,13 @@ export default function SettingsTab({
             >
               {renderOptions(announcementVoices, announcementVoiceLabel)}
             </Dropdown>
-            <Button type="button" appearance="subtle" icon={<Play20Regular />}>
-              {t("controls.preview.listen")}
+            <Button
+              type="button"
+              appearance="subtle"
+              icon={previewActive ? <Stop20Regular /> : <Play20Regular />}
+              onClick={() => setPreviewActive((active) => !active)}
+            >
+              {t(previewActive ? "controls.preview.stop" : "controls.preview.listen")}
             </Button>
           </div>
         </div>
