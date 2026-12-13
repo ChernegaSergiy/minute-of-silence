@@ -661,7 +661,12 @@ export default function SettingsTab({
             >
               {renderOptions(announcementVoices, announcementVoiceLabel)}
             </Dropdown>
-            <VoicePreview />
+            <VoicePreview
+              key={settings.announcementVoice + String(status.ceremonyActive)}
+              voice={settings.announcementVoice}
+              volume={volumeValue}
+              disabled={status.ceremonyActive}
+            />
           </div>
         </div>
         <div className={styles.selectLabel}>{t("controls.constructor.description")}</div>
