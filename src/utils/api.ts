@@ -36,8 +36,9 @@ export function startVoicePreview(
   voice: AnnouncementVoice,
   volume: number,
   headphoneVolume: number | null,
+  volumePriority: boolean,
 ): Promise<string> {
-  return invoke("start_voice_preview", { voice, volume, headphoneVolume });
+  return invoke("start_voice_preview", { voice, volume, headphoneVolume, volumePriority });
 }
 
 /** Subscribe before starting a sample; each terminal event identifies its session. */
@@ -49,8 +50,9 @@ export function updateVoicePreviewVolume(
   id: string,
   volume: number,
   headphoneVolume: number | null,
+  volumePriority: boolean,
 ): Promise<void> {
-  return invoke("update_voice_preview_volume", { id, volume, headphoneVolume });
+  return invoke("update_voice_preview_volume", { id, volume, headphoneVolume, volumePriority });
 }
 
 export function stopVoicePreview(id: string): Promise<void> {

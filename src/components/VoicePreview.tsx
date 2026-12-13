@@ -15,6 +15,7 @@ interface VoicePreviewProps {
   volume: number;
   /** Separate headphone level, or null when it does not apply. */
   headphoneVolume: number | null;
+  volumePriority: boolean;
   disabled: boolean;
 }
 
@@ -22,6 +23,7 @@ export default function VoicePreview({
   voice,
   volume,
   headphoneVolume,
+  volumePriority,
   disabled,
 }: VoicePreviewProps) {
   const session = useRef<string | null>(null);
@@ -50,8 +52,8 @@ export default function VoicePreview({
 
   useEffect(() => {
     const id = session.current;
-    if (id) void updateVoicePreviewVolume(id, volume, headphoneVolume).catch(() => undefined);
-  }, [volume, headphoneVolume]);
+    if (id) void updateVoicePreviewVolume(id, volume, headphoneVolume, volumePriority).catch(() => undefined);
+  }, [volume, headphoneVolume, volumePriority]);
 
   const toggle = async () => {
     if (disabled) return;
@@ -62,7 +64,7 @@ export default function VoicePreview({
     }
     setFailed(false);
     try {
-      const id = await startVoicePreview(voice, volume, headphoneVolume);
+      const id = await startVoicePreview(voice, volume, headphoneVolume, volumePriority);
       if (endedEarly.current.delete(id)) return;
       session.current = id;
       setPlaying(true);
