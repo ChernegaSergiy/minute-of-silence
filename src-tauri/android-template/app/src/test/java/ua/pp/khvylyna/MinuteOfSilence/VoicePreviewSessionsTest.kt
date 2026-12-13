@@ -1,0 +1,52 @@
+package ua.pp.khvylyna.MinuteOfSilence
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class VoicePreviewSessionsTest {
+  private class Sample : VoicePreviewSessions.Sample {
+    var closed = false
+    var levels: Pair<Float, Float?>? = null
+    override fun close() { closed = true }
+    override fun setVolume(volume: Float, headphones: Float?) {
+      levels = Pair(volume, headphones)
+    }
+  }
+
+  private val sessions = VoicePreviewSessions()
+  private val events = mutableListOf<Pair<String, Boolean>>()
+  private fun start(sample: Sample) =
+    sessions.start({ sample }) { id, failed -> events.add(Pair(id, failed)) }
+
+  @Test
+  fun replacingPreviewIgnoresStaleTimeoutsAndVolumeChanges() {
+    val first = Sample()
+    val oldId = start(first)
+    val next = Sample()
+    val id = start(next)
+    sessions.volume(id, 0.8f, 0.5f)
+    sessions.volume(oldId, 0f, null)
+    sessions.finish(oldId)
+    assertTrue(first.closed)
+    assertFalse(next.closed)
+    assertEquals(Pair(0.8f, 0.5f), next.levels)
+    sessions.finish(id, true)
+    sessions.finish(id)
+    assertTrue(next.closed)
+    assertEquals(listOf(Pair(oldId, false), Pair(id, true)), events)
+  }
+
+  @Test
+  fun ceremonyPreemptsPreviewAndBlocksNewSamplesUntilMatchingEnd() {
+    val sample = Sample()
+    val id = start(sample)
+    sessions.beginCeremony("1")
+    sessions.beginCeremony("2")
+    sessions.endCeremony("1")
+    assertTrue(sample.closed)
+    assertEquals(listOf(Pair(id, false)), events)
+    assertThrows(IllegalStateException::class.java) { start(Sample()) }
+    sessions.endCeremony("2")
+    start(Sample())
+  }
+}
