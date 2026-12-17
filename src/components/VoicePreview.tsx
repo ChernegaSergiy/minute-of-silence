@@ -30,14 +30,14 @@ export default function VoicePreview({
   const levels = useRef({ volume, headphoneVolume, volumePriority });
   const session = useRef<string | null>(null);
   // Sessions that ended before their ID reached the component.
-  const endedEarly = useRef(new Set<string>());
+  const endedEarly = useRef(new Map<string, boolean>());
   const [playing, setPlaying] = useState(false);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     const unlisten = onVoicePreviewFinished(({ id, failed: error }) => {
       if (id !== session.current) {
-        endedEarly.current.add(id);
+        if (pending.current) endedEarly.current.set(id, error);
         return;
       }
       session.current = null;
@@ -74,7 +74,11 @@ export default function VoicePreview({
         await stopVoicePreview(id);
         return;
       }
-      if (endedEarly.current.delete(id)) return;
+      const earlyFailure = endedEarly.current.get(id);
+      if (earlyFailure !== undefined) {
+        setFailed(earlyFailure);
+        return;
+      }
       session.current = id;
       setPlaying(true);
       const latest = levels.current;
@@ -85,6 +89,7 @@ export default function VoicePreview({
     } catch {
       if (pending.current) setFailed(true);
     } finally {
+      endedEarly.current.clear();
       pending.current = false;
     }
   };
