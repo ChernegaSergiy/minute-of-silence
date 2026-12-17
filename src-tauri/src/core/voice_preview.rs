@@ -10,7 +10,7 @@ use std::{
     path::PathBuf,
     sync::{
         Arc, Mutex,
-        atomic::{AtomicBool, AtomicU64, Ordering},
+        atomic::{AtomicBool, Ordering},
         mpsc,
     },
     thread,
@@ -79,11 +79,17 @@ impl std::fmt::Debug for Session {
     }
 }
 
+// Keep reservations and publication under the same lock.
+#[derive(Debug, Default)]
+struct PreviewState {
+    generation: u64,
+    active: Option<Session>,
+}
+
 /// Owns at most one playing sample.
 #[derive(Debug, Default)]
 pub struct VoicePreview {
-    active: Arc<Mutex<Option<Session>>>,
-    generation: AtomicU64,
+    state: Arc<Mutex<PreviewState>>,
 }
 
 impl VoicePreview {
@@ -105,7 +111,7 @@ impl VoicePreview {
         let cancelled = Arc::new(AtomicBool::new(false));
         let (ready_tx, ready_rx) = mpsc::channel();
         let thread_cancelled = Arc::clone(&cancelled);
-        let sessions = Arc::clone(&self.active);
+        let sessions = Arc::clone(&self.state);
 
         thread::spawn(move || {
             let sink = match DeviceSinkBuilder::open_default_sink() {
@@ -133,11 +139,15 @@ impl VoicePreview {
             };
             wait(&player, &thread_cancelled, started);
             drop(sink);
-            let mut active = sessions.lock().expect("voice preview mutex poisoned");
-            if active.as_ref().is_some_and(|session| session.id == id) {
-                active.take();
+            let mut state = sessions.lock().expect("voice preview mutex poisoned");
+            if state
+                .active
+                .as_ref()
+                .is_some_and(|session| session.id == id)
+            {
+                state.active.take();
             }
-            drop(active);
+            drop(state);
             let _ = app.emit(
                 "voice-preview-finished",
                 json!({ "id": id.to_string(), "failed": false }),
@@ -147,8 +157,8 @@ impl VoicePreview {
         let player = ready_rx
             .recv_timeout(START_TIMEOUT)
             .map_err(|_| AppError::Audio("Timed out opening the audio device".into()))??;
-        let mut active = self.lock_for_start(id, ceremony_active)?;
-        Self::cancel(active.take());
+        let mut state = self.lock_for_start(id, ceremony_active)?;
+        Self::cancel(state.active.take());
         let mut session = Session {
             previous_volume: None,
             id,
@@ -158,9 +168,9 @@ impl VoicePreview {
         session.apply_volume(volume, priority);
         session.player.play();
         let started = Instant::now();
-        *active = Some(session);
+        state.active = Some(session);
         if started_tx.send(started).is_err() {
-            Self::cancel(active.take());
+            Self::cancel(state.active.take());
             return Err(AppError::Audio("Preview worker stopped".into()));
         }
         Ok(id.to_string())
@@ -168,44 +178,46 @@ impl VoicePreview {
 
     /// Applies a new level to the sample with the given ID, if it still plays.
     pub fn set_volume(&self, id: &str, volume: u8, priority: bool) {
-        if let Some(session) = self.lock().as_mut().filter(|s| matches_id(s, id)) {
+        if let Some(session) = self.lock().active.as_mut().filter(|s| matches_id(s, id)) {
             session.apply_volume(volume, priority);
         }
     }
 
     /// Stops the sample with the given ID. A stale ID does nothing.
     pub fn stop(&self, id: &str) {
-        let mut active = self.lock();
-        if active.as_ref().is_some_and(|s| matches_id(s, id)) {
-            Self::cancel(active.take());
+        let mut state = self.lock();
+        if state.active.as_ref().is_some_and(|s| matches_id(s, id)) {
+            Self::cancel(state.active.take());
         }
     }
 
     /// Cancels pending and playing samples when a ceremony begins.
     pub fn stop_all(&self) {
-        let mut active = self.lock();
-        self.generation.fetch_add(1, Ordering::SeqCst);
-        Self::cancel(active.take());
+        let mut state = self.lock();
+        state.generation += 1;
+        Self::cancel(state.active.take());
     }
 
     // A slower device open must never replace a newer preview.
     fn reserve_start(&self) -> u64 {
-        self.generation.fetch_add(1, Ordering::SeqCst) + 1
+        let mut state = self.lock();
+        state.generation += 1;
+        state.generation
     }
 
     fn lock_for_start(
         &self,
         id: u64,
         ceremony_active: impl FnOnce() -> bool,
-    ) -> Result<std::sync::MutexGuard<'_, Option<Session>>> {
-        let active = self.lock();
+    ) -> Result<std::sync::MutexGuard<'_, PreviewState>> {
+        let state = self.lock();
         if ceremony_active() {
             return Err(AppError::Audio("A ceremony is active".into()));
         }
-        if self.generation.load(Ordering::SeqCst) != id {
+        if state.generation != id {
             return Err(AppError::Audio("Preview start cancelled".into()));
         }
-        Ok(active)
+        Ok(state)
     }
 
     fn cancel(session: Option<Session>) {
@@ -215,8 +227,8 @@ impl VoicePreview {
         }
     }
 
-    fn lock(&self) -> std::sync::MutexGuard<'_, Option<Session>> {
-        self.active.lock().expect("voice preview mutex poisoned")
+    fn lock(&self) -> std::sync::MutexGuard<'_, PreviewState> {
+        self.state.lock().expect("voice preview mutex poisoned")
     }
 }
 
