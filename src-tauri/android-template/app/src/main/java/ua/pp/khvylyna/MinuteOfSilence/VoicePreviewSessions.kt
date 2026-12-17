@@ -32,8 +32,11 @@ internal class VoicePreviewSessions {
   fun finish(id: String, failed: Boolean = false) {
     val session = active?.takeIf { it.id == id } ?: return
     active = null
-    session.sample.close()
-    session.onEnd(id, failed)
+    try {
+      session.sample.close()
+    } finally {
+      session.onEnd(id, failed)
+    }
   }
 
   @Synchronized
