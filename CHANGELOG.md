@@ -14,6 +14,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The sample uses the current volume slider level, including unsaved changes and adjustments made during playback. On Android, the separate headphone volume applies when enabled.
 - The preview is unavailable while a ceremony is active, and a starting ceremony stops any sample already playing.
 
+### Changed
+- Updated Rust dependencies (`windows` 0.101.0, `glib` 0.22.11, `tauri` 2.13.1, `tauri-build` 2.8.1, `tokio`, `chrono`, `serde`, `serde_json`, and `socket2`).
+- Updated Fluent UI, `i18next`, Tauri CLI, Vite, `@types/node`, ESLint, and the TypeScript ESLint plugin and parser.
+
+### Fixed
+- Fixed compatibility issues introduced by updating the `windows` crate to 0.101.0.
+
 ## [0.12.4] - 2026-12-13
 
 ### Added

@@ -28,7 +28,7 @@ pub async fn pause_all() -> Result<Vec<String>> {
     for i in 0..count {
         if let Ok(session) = sessions.GetAt(i) {
             let app_id = session.SourceAppUserModelId().unwrap_or_default();
-            let app_id_str = app_id.to_string();
+            let app_id_str = app_id.to_string_lossy();
 
             let playback_info = match session.GetPlaybackInfo() {
                 Ok(info) => info,
@@ -81,7 +81,7 @@ pub async fn resume_specific(players: Vec<String>) -> Result<()> {
             let app_id = session
                 .SourceAppUserModelId()
                 .unwrap_or_default()
-                .to_string();
+                .to_string_lossy();
 
             if players.contains(&app_id) {
                 let playback_info = match session.GetPlaybackInfo() {
