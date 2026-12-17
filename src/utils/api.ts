@@ -31,7 +31,7 @@ export async function getPlatform(): Promise<"android" | "desktop"> {
   return invoke<"android" | "desktop">("get_platform");
 }
 
-/** Starts a native Android sample. A null headphone level disables separate headphone volume. */
+/** Starts a voice preview sample. Android applies the separate headphone level; desktop ignores it. */
 export function startVoicePreview(
   voice: AnnouncementVoice,
   volume: number,
