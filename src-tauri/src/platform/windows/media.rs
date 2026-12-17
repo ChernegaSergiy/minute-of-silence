@@ -81,7 +81,7 @@ pub async fn resume_specific(players: Vec<String>) -> Result<()> {
             let app_id = session
                 .SourceAppUserModelId()
                 .unwrap_or_default()
-                .to_string();
+                .to_string_lossy();
 
             if players.contains(&app_id) {
                 let playback_info = match session.GetPlaybackInfo() {
