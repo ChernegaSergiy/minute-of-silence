@@ -2,7 +2,7 @@
 
 ## Official Distribution Channels
 To protect yourself from malware and impersonation attempts, please ensure you only download and install Minute of Silence from our official sources:
-- **GitHub Releases:** Official repository `https://github.com/ChernegaSergiy/minute-of-silence`
+- **GitHub Releases:** Official repository `https://github.com/khvylyna/minute-of-silence`
 - **Snap Store:** `snap install minute-of-silence`
 - **Microsoft Store:** Search for "Minute of Silence" by Serhii Cherneha
 
@@ -22,6 +22,6 @@ We take the security of this project very seriously. If you discover a security 
 
 Instead, please report it privately:
 1. Send an email directly to **chernegasergiy3@gmail.com**.
-2. Or use the [GitHub Security Advisories](https://github.com/ChernegaSergiy/minute-of-silence/security/advisories) feature to report it privately.
+2. Or use the [GitHub Security Advisories](https://github.com/khvylyna/minute-of-silence/security/advisories) feature to report it privately.
 
 Please provide a clear description of the issue and steps to reproduce it. You should receive a response within 48 hours. We will work with you to verify the vulnerability and release a patch as quickly as possible.
