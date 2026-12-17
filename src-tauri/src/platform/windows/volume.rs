@@ -65,7 +65,7 @@ fn get_endpoint() -> Result<IAudioEndpointVolume> {
     }
 }
 
-/// Keeps Core Audio available on a preview worker thread for a volume operation.
+/// Initializes COM on the calling thread so Core Audio calls work on threads that have not set up COM.
 pub(crate) struct PreviewComApartment(bool);
 
 impl PreviewComApartment {
