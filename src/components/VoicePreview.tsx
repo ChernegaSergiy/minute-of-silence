@@ -99,7 +99,8 @@ export default function VoicePreview({
       const latest = levels.current;
       if (latest.volume !== volume || latest.headphoneVolume !== headphoneVolume ||
           latest.volumePriority !== volumePriority) {
-        await updateVoicePreviewVolume(id, latest.volume, latest.headphoneVolume, latest.volumePriority);
+        await updateVoicePreviewVolume(id, latest.volume, latest.headphoneVolume, latest.volumePriority)
+          .catch(() => undefined);
       }
     } catch {
       if (pending.current) setFailed(true);
