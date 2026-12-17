@@ -4,7 +4,7 @@ version = "0.12.4"
 description = "A desktop application for the daily Minute of Silence at 09:00"
 authors = ["Serhii Cherneha"]
 license-file = "../LICENSE"
-repository = "https://github.com/ChernegaSergiy/minute-of-silence"
+repository = "https://github.com/khvylyna/minute-of-silence"
 edition = "2024"
 rust-version = "1.92"
 
