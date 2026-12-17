@@ -432,8 +432,14 @@ pub async fn update_voice_preview_volume(
     #[cfg(not(target_os = "android"))]
     {
         let _ = headphone_volume;
-        state.voice_preview.set_volume(&id, volume, volume_priority);
-        Ok(())
+        let runtime = std::sync::Arc::clone(&state.runtime);
+        tauri::async_runtime::spawn_blocking(move || {
+            runtime
+                .voice_preview
+                .set_volume(&id, volume, volume_priority);
+        })
+        .await
+        .map_err(|e| crate::AppError::Audio(e.to_string()))
     }
 }
 
