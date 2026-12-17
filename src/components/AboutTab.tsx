@@ -135,10 +135,10 @@ export default function AboutTab({ version, onCheckForUpdates, onUpdateFound }: 
         </Link>
         <Link
           onClick={() =>
-            void handleOpenLink("https://github.com/ChernegaSergiy/minute-of-silence")
+            void handleOpenLink("https://github.com/khvylyna/minute-of-silence")
           }
         >
-          github.com/ChernegaSergiy/minute-of-silence
+          github.com/khvylyna/minute-of-silence
         </Link>
       </div>
       <div className={styles.aboutTools}>
