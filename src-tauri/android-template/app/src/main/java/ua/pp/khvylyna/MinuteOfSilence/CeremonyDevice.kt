@@ -55,6 +55,7 @@ class CeremonyDevice private constructor(private val context: Context) {
       }
       "requestAudioFocus" -> result.put("granted", requestFocus(args.getString("ceremonyId")))
       "releaseAudioFocus" -> releaseFocus(args.getString("ceremonyId"))
+      "suspendVoicePreviews" -> previews.beginCeremony(args.getString("ceremonyId"))
       "beginAudioCeremony" -> audioPlayer.beginCeremony(
         args.getString("ceremonyId"), args.getString("generation").toULong()
       )

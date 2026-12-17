@@ -87,7 +87,10 @@ mod device {
                 }
                 "isAudioIdle" => serde_json::json!({ "idle": true }),
                 "getAudioDuration" => serde_json::json!({ "durationMs": 1000 }),
-                "stopAudio" | "beginAudioCeremony" | "endAudioCeremony" => serde_json::Value::Null,
+                "suspendVoicePreviews"
+                | "stopAudio"
+                | "beginAudioCeremony"
+                | "endAudioCeremony" => serde_json::Value::Null,
                 _ => panic!("unexpected audio command: {command}"),
             }
         };
@@ -152,6 +155,18 @@ fn settings_reads_and_native_volume_commands_hold_the_same_lock() {
         HARNESS.lock().expect("audio harness").last_payload["generation"],
         "2"
     );
+    audio::suspend_previews(1).expect("suspend previews during setup");
+    {
+        let harness = HARNESS.lock().expect("audio harness");
+        assert_eq!(
+            harness.commands.last().map(String::as_str),
+            Some("suspendVoicePreviews")
+        );
+        assert_eq!(
+            harness.last_payload,
+            serde_json::json!({ "ceremonyId": "1" })
+        );
+    }
     audio::begin_ceremony(1, 2).expect("begin response");
     {
         let harness = HARNESS.lock().expect("audio harness");

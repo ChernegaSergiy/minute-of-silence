@@ -88,6 +88,14 @@ pub fn stop(generation: u64) -> Result<()> {
     device::call("stopAudio", json!({ "generation": generation.to_string() }))
 }
 
+/// Stops previews during setup, even if playback is cancelled before begin_ceremony.
+pub fn suspend_previews(ceremony_id: u64) -> Result<()> {
+    device::call(
+        "suspendVoicePreviews",
+        json!({ "ceremonyId": ceremony_id.to_string() }),
+    )
+}
+
 /// Starts native volume ownership for one ceremony and playback generation.
 pub fn begin_ceremony(ceremony_id: u64, generation: u64) -> Result<()> {
     let _volume_guard = VOLUME_COMMAND_LOCK

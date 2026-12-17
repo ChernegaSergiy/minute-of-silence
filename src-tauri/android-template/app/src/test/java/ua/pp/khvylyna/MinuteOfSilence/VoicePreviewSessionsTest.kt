@@ -37,6 +37,23 @@ class VoicePreviewSessionsTest {
   }
 
   @Test
+  fun cancelledSetupStopsPreviewAndIgnoresLateActivation() {
+    val sample = Sample()
+    val id = start(sample)
+    sessions.beginCeremony("1")
+    assertTrue(sample.closed)
+    assertThrows(IllegalStateException::class.java) { start(Sample()) }
+    // No audio playback begins before cancellation.
+    sessions.endCeremony("1")
+    val next = Sample()
+    start(next)
+    sessions.beginCeremony("1")
+    assertFalse(next.closed)
+    assertEquals(listOf(Pair(id, false)), events)
+    start(Sample())
+  }
+
+  @Test
   fun ceremonyPreemptsPreviewAndBlocksNewSamplesUntilMatchingEnd() {
     val sample = Sample()
     val id = start(sample)

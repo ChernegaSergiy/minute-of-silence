@@ -95,6 +95,10 @@ impl CeremonyManager {
             crate::platform::android::headless::remember_start(started);
         }
         // Restore any preview volume before the ceremony captures the system level.
+        #[cfg(target_os = "android")]
+        if let Err(error) = crate::platform::android::audio::suspend_previews(ceremony_id) {
+            log::warn!("Failed to suspend Android voice previews: {error}");
+        }
         #[cfg(not(target_os = "android"))]
         self.runtime.voice_preview.stop_all();
         // 2. Setup flag animation listeners if conditions are met

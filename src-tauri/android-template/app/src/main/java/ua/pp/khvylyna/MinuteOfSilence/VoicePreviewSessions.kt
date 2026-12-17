@@ -13,6 +13,7 @@ internal class VoicePreviewSessions {
 
   private var active: Active? = null
   private var ceremony: String? = null
+  private var lastEndedCeremony: ULong? = null
 
   @Synchronized
   fun start(open: (String) -> Sample, onEnd: (String, Boolean) -> Unit): String {
@@ -39,12 +40,15 @@ internal class VoicePreviewSessions {
 
   @Synchronized
   fun beginCeremony(id: String) {
+    // Setup may arrive after cancellation. Never reopen an ended ceremony.
+    id.toULongOrNull()?.let { if (it <= (lastEndedCeremony ?: 0uL)) return }
     ceremony = id
     active?.let { finish(it.id) }
   }
 
   @Synchronized
   fun endCeremony(id: String) {
+    id.toULongOrNull()?.let { lastEndedCeremony = maxOf(lastEndedCeremony ?: it, it) }
     if (ceremony == id) ceremony = null
   }
 }
