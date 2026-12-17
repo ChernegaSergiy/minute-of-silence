@@ -32,11 +32,9 @@ internal class VoicePreviewSessions {
   fun finish(id: String, failed: Boolean = false) {
     val session = active?.takeIf { it.id == id } ?: return
     active = null
-    try {
-      session.sample.close()
-    } finally {
-      session.onEnd(id, failed)
-    }
+    runCatching { session.sample.close() }
+      .onFailure { android.util.Log.w("VoicePreview", "Failed to release the sample", it) }
+    session.onEnd(id, failed)
   }
 
   @Synchronized
