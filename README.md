@@ -106,7 +106,7 @@ sudo apt-get install -y \
 ### Development
 
 ```bash
-git clone https://github.com/ChernegaSergiy/minute-of-silence.git
+git clone https://github.com/khvylyna/minute-of-silence.git
 cd minute-of-silence
 npm install
 npm run tauri dev
