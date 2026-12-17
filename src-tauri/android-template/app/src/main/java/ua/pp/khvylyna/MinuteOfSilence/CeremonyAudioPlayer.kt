@@ -22,6 +22,7 @@ import java.util.ArrayDeque
  * player is idle and stops it. The files are read from the APK assets.
  */
 class CeremonyAudioPlayer(private val context: Context) {
+  internal val previews = VoicePreviewSessions()
   private val lock = Any()
   private val queue = ArrayDeque<String>()
   private var player: MediaPlayer? = null
@@ -79,6 +80,7 @@ class CeremonyAudioPlayer(private val context: Context) {
       if (lastStartedGeneration?.let { playbackGeneration <= it } == true) return
       if (lastStoppedGeneration?.let { playbackGeneration < it } == true) return
       stop()
+      previews.beginCeremony(id)
       volumeController.begin(id)
       generation = playbackGeneration
       lastStartedGeneration = playbackGeneration
@@ -91,6 +93,7 @@ class CeremonyAudioPlayer(private val context: Context) {
       id.toULongOrNull()?.let {
         lastEndedCeremony = maxOf(lastEndedCeremony ?: it, it)
       }
+      previews.endCeremony(id)
       if (volumeController.ceremonyId != id) return
       player?.let { restoreSystemVolume(it) }
       volumeController.clear()
@@ -124,7 +127,7 @@ class CeremonyAudioPlayer(private val context: Context) {
   fun durationMs(name: String): Long {
     val retriever = MediaMetadataRetriever()
     try {
-      open(name).use { fd ->
+      context.openCeremonyRecording(name).use { fd ->
         retriever.setDataSource(fd.fileDescriptor, fd.startOffset, fd.length)
       }
       val value = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
@@ -147,7 +150,7 @@ class CeremonyAudioPlayer(private val context: Context) {
               .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
               .build()
           )
-          open(name).use { fd ->
+          context.openCeremonyRecording(name).use { fd ->
             next.setDataSource(fd.fileDescriptor, fd.startOffset, fd.length)
           }
           val initialGain = HeadphoneVolumePolicy.gain(gain, headphoneGain, null)
@@ -156,7 +159,8 @@ class CeremonyAudioPlayer(private val context: Context) {
             next.addOnRoutingChangedListener(routingListener, mainHandler)
           }
           next.setOnCompletionListener { finished(it) }
-          next.setOnErrorListener { finishedPlayer, _, _ ->
+          next.setOnErrorListener { finishedPlayer, what, extra ->
+            Log.e(TAG, "Playback of $name failed: what=$what extra=$extra")
             finished(finishedPlayer)
             true
           }
@@ -204,7 +208,7 @@ class CeremonyAudioPlayer(private val context: Context) {
 
   private fun applyVolume(target: MediaPlayer) {
     try {
-      val devices = routedDevices(target)
+      val devices = target.ceremonyOutputs()
       val types = devices.map { it.type }
       val priorityLevel = if (volumePriority && volumeController.ceremonyId != null) {
         HeadphoneVolumePolicy.priorityLevel(gain, headphoneLevel, types)
@@ -227,32 +231,32 @@ class CeremonyAudioPlayer(private val context: Context) {
     }
   }
 
-  private fun routedDevices(target: MediaPlayer): List<AudioDeviceInfo> = when {
-    Build.VERSION.SDK_INT >= 36 -> target.routedDevices
-    Build.VERSION.SDK_INT >= Build.VERSION_CODES.P -> listOfNotNull(target.routedDevice)
-    else -> emptyList()
-  }
-
   private fun restoreSystemVolume(target: MediaPlayer) {
     try {
-      volumeController.restore(routedDevices(target))
+      volumeController.restore(target.ceremonyOutputs())
     } catch (error: IllegalStateException) {
       Log.w(TAG, "Unable to identify the output for volume restoration", error)
     }
   }
 
-  private fun open(name: String): AssetFileDescriptor {
-    require(name.isNotEmpty() && !name.contains('/') && !name.contains("..")) {
-      "Invalid recording name: $name"
-    }
-    return try {
-      context.assets.openFd("audio/$name")
-    } catch (e: IOException) {
-      context.assets.openFd(name)
-    }
-  }
-
   private companion object {
     const val TAG = "CeremonyAudioPlayer"
+  }
+}
+
+internal fun MediaPlayer.ceremonyOutputs(): List<AudioDeviceInfo> = when {
+  Build.VERSION.SDK_INT >= 36 -> routedDevices
+  Build.VERSION.SDK_INT >= Build.VERSION_CODES.P -> listOfNotNull(routedDevice)
+  else -> emptyList()
+}
+
+internal fun Context.openCeremonyRecording(name: String): AssetFileDescriptor {
+  require(name.isNotEmpty() && !name.contains('/') && !name.contains("..")) {
+    "Invalid recording name: $name"
+  }
+  return try {
+    assets.openFd("audio/$name")
+  } catch (e: IOException) {
+    assets.openFd(name)
   }
 }

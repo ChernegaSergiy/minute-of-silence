@@ -24,6 +24,8 @@ class CeremonyDevice private constructor(private val context: Context) {
 
   private val audioPlayer = CeremonyAudioPlayer(context)
 
+  internal val previews get() = audioPlayer.previews
+
   private external fun connectNative(dataDir: String, language: String)
   external fun startSchedulerNative()
   external fun handleNotificationActionNative(action: String, targetDate: String): String
@@ -53,6 +55,7 @@ class CeremonyDevice private constructor(private val context: Context) {
       }
       "requestAudioFocus" -> result.put("granted", requestFocus(args.getString("ceremonyId")))
       "releaseAudioFocus" -> releaseFocus(args.getString("ceremonyId"))
+      "suspendVoicePreviews" -> previews.beginCeremony(args.getString("ceremonyId"))
       "beginAudioCeremony" -> audioPlayer.beginCeremony(
         args.getString("ceremonyId"), args.getString("generation").toULong()
       )

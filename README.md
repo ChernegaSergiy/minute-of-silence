@@ -191,7 +191,8 @@ minute-of-silence/
 |   |   +-- Overlay.tsx                      # Active ceremony overlay component
 |   |   +-- PersonalDatesTab.tsx             # Personal remembrance dates management
 |   |   +-- SettingsTab.tsx                  # Main settings interface
-|   |   \-- UpdateDialog.tsx                 # Update available dialog with progress tracking
+|   |   +-- UpdateDialog.tsx                 # Update available dialog with progress tracking
+|   |   \-- VoicePreview.tsx                 # Listen and stop button for the announcement voice
 |   +-- hooks/                               # Custom React hooks
 |   |   \-- useIdle.ts                       # User inactivity detection hook
 |   +-- locales/                             # JSON translation files (UK, EN)
@@ -211,7 +212,7 @@ minute-of-silence/
 |   \-- types.ts                             # Shared type definitions mirroring Rust
 +-- src-tauri/
 |   +-- android-template/                    # Native Android app, Kotlin tests and build templates
-|   |   \-- app/src/main/                    # Kotlin ceremony service, alarms, playback and volume routing
+|   |   \-- app/src/main/                    # Kotlin ceremony service, alarms, playback, voice preview and volume routing
 |   +-- locales/                             # Backend translations for tray menus and notifications
 |   +-- Strings/                             # Localized Windows package resources
 |   +-- capabilities/                        # Tauri v2 application permissions configuration
@@ -231,7 +232,8 @@ minute-of-silence/
 |   |   |   +-- receiving.rs                 # Session-scoped receiving and pairing codes
 |   |   |   +-- ntp_service.rs               # NTP time synchronization and offset caching
 |   |   |   +-- scheduler.rs                 # Precise daily scheduler check loop
-|   |   |   \-- settings.rs                  # Application configuration load/save
+|   |   |   +-- settings.rs                  # Application configuration load/save
+|   |   |   \-- voice_preview.rs             # Desktop voice preview playback (rodio)
 |   |   +-- platform/                        # OS-specific trait and implementations
 |   |   |   +-- mod.rs                       # Platform selection logic
 |   |   |   +-- windows/

@@ -44,6 +44,7 @@ import {
   unskipNext,
 } from "../utils/api";
 import { t } from "../utils/i18n";
+import VoicePreview from "./VoicePreview";
 import DeviceDiscoveryCard from "./DeviceDiscoveryCard";
 import {
   blocksToSlots,
@@ -204,6 +205,25 @@ const useStyles = makeStyles({
     display: "flex",
     alignItems: "center",
     gap: tokens.spacingHorizontalM,
+  },
+  previewRow: {
+    display: "grid",
+    gridTemplateColumns: "minmax(0, 1fr) auto",
+    alignItems: "center",
+    columnGap: tokens.spacingHorizontalM,
+    rowGap: tokens.spacingVerticalS,
+    "& > [role=alert]": {
+      gridColumn: "1 / -1",
+    },
+    "@media (max-width: 600px)": {
+      gridTemplateColumns: "minmax(0, 1fr)",
+      "& > button": {
+        minHeight: "44px",
+      },
+    },
+  },
+  previewDropdown: {
+    minWidth: 0,
   },
   volumeSlider: {
     flex: 1,
@@ -645,9 +665,9 @@ export default function SettingsTab({
         </Text>
         <div className={styles.selectRow}>
           <div className={styles.selectLabel}>{t("controls.voice.label")}</div>
-          <div className={styles.volumeRow}>
+          <div className={styles.previewRow}>
             <Dropdown
-              className={styles.dropdown}
+              className={styles.previewDropdown}
               value={announcementVoiceLabel(settings.announcementVoice)}
               selectedOptions={[settings.announcementVoice]}
               onOptionSelect={(_, data) =>
@@ -656,6 +676,16 @@ export default function SettingsTab({
             >
               {renderOptions(announcementVoices, announcementVoiceLabel)}
             </Dropdown>
+            <VoicePreview
+              key={settings.announcementVoice + String(status.ceremonyActive)}
+              voice={settings.announcementVoice}
+              volume={volumeValue}
+              volumePriority={settings.volumePriority}
+              headphoneVolume={
+                isAndroid && settings.headphoneVolumeEnabled ? settings.headphoneVolume : null
+              }
+              disabled={status.ceremonyActive}
+            />
           </div>
         </div>
         <div className={styles.selectLabel}>{t("controls.constructor.description")}</div>

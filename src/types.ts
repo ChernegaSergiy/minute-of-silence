@@ -1,5 +1,8 @@
 export * from "./types.gen";
 
+/** Terminal notification for one native Android voice preview. */
+export type VoicePreviewResult = { id: string; failed: boolean };
+
 export type ReceivingPairingCode = {
   code: string;
   expiresInMs: number;

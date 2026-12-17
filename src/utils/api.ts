@@ -9,6 +9,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import type {
+  AnnouncementVoice,
   AppInitialState,
   DiscoveredDevice,
   ExportBundle,
@@ -17,6 +18,7 @@ import type {
   ReceivingPairingCode,
   Settings,
   StatusSnapshot,
+  VoicePreviewResult,
 } from "../types";
 
 // Initial State
@@ -27,6 +29,34 @@ export async function getInitialState(): Promise<AppInitialState> {
 
 export async function getPlatform(): Promise<"android" | "desktop"> {
   return invoke<"android" | "desktop">("get_platform");
+}
+
+/** Starts a voice preview sample. Android applies the separate headphone level; desktop ignores it. */
+export function startVoicePreview(
+  voice: AnnouncementVoice,
+  volume: number,
+  headphoneVolume: number | null,
+  volumePriority: boolean,
+): Promise<string> {
+  return invoke("start_voice_preview", { voice, volume, headphoneVolume, volumePriority });
+}
+
+/** Subscribe before starting a sample; each terminal event identifies its session. */
+export function onVoicePreviewFinished(handler: (result: VoicePreviewResult) => void) {
+  return listen<VoicePreviewResult>("voice-preview-finished", ({ payload }) => handler(payload));
+}
+
+export function updateVoicePreviewVolume(
+  id: string,
+  volume: number,
+  headphoneVolume: number | null,
+  volumePriority: boolean,
+): Promise<void> {
+  return invoke("update_voice_preview_volume", { id, volume, headphoneVolume, volumePriority });
+}
+
+export function stopVoicePreview(id: string): Promise<void> {
+  return invoke("stop_voice_preview", { id });
 }
 
 // Settings

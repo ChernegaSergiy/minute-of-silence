@@ -72,6 +72,9 @@ pub struct CeremonyRuntime {
     app: Mutex<Option<AppHandle>>,
     pub ntp_service: NtpService,
     pub audio: Arc<dyn CeremonyAudioBackend>,
+    /// Settings preview samples. Android plays them in its native player.
+    #[cfg(not(target_os = "android"))]
+    pub voice_preview: crate::core::voice_preview::VoicePreview,
 }
 
 impl CeremonyRuntime {
@@ -91,6 +94,8 @@ impl CeremonyRuntime {
                 #[cfg(not(target_os = "android"))]
                 app,
             )),
+            #[cfg(not(target_os = "android"))]
+            voice_preview: Default::default(),
         }
     }
 
@@ -533,6 +538,8 @@ mod volume_restoration_tests {
             }),
             app: Mutex::new(None),
             audio: Arc::new(NoPlayback),
+            #[cfg(not(target_os = "android"))]
+            voice_preview: Default::default(),
         };
         (Arc::new(runtime), Arc::new(Mutex::new(Vec::new())))
     }
