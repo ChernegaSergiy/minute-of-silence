@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The preview is unavailable while a ceremony is active, and a starting ceremony stops any sample already playing.
 
 ### Changed
+- Updated GitHub links to point to the repository’s new home at [khvylyna/minute-of-silence](https://github.com/khvylyna/minute-of-silence).
 - Updated Rust dependencies (`windows` 0.101.0, `glib` 0.22.11, `tauri` 2.13.1, `tauri-build` 2.8.1, `tokio`, `chrono`, `serde`, `serde_json`, and `socket2`).
 - Updated Fluent UI, `i18next`, Tauri CLI, Vite, `@types/node`, ESLint, and the TypeScript ESLint plugin and parser.
 
