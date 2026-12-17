@@ -83,7 +83,7 @@ impl std::fmt::Debug for Session {
 #[derive(Debug, Default)]
 pub struct VoicePreview {
     active: Arc<Mutex<Option<Session>>>,
-    next_id: AtomicU64,
+    generation: AtomicU64,
 }
 
 impl VoicePreview {
@@ -100,13 +100,8 @@ impl VoicePreview {
         priority: bool,
         ceremony_active: impl FnOnce() -> bool,
     ) -> Result<String> {
-        let mut active = self.lock();
-        if ceremony_active() {
-            return Err(AppError::Audio("A ceremony is active".into()));
-        }
-        Self::cancel(active.take());
-
-        let id = self.next_id.fetch_add(1, Ordering::SeqCst) + 1;
+        let id = self.reserve_start();
+        let (started_tx, started_rx) = mpsc::channel();
         let cancelled = Arc::new(AtomicBool::new(false));
         let (ready_tx, ready_rx) = mpsc::channel();
         let thread_cancelled = Arc::clone(&cancelled);
@@ -132,7 +127,11 @@ impl VoicePreview {
             if ready_tx.send(Ok(Arc::clone(&player))).is_err() {
                 return;
             }
-            wait(&player, &thread_cancelled);
+            // A rejected or timed-out start drops the sender without starting playback.
+            let Ok(started) = started_rx.recv() else {
+                return;
+            };
+            wait(&player, &thread_cancelled, started);
             drop(sink);
             let mut active = sessions.lock().expect("voice preview mutex poisoned");
             if active.as_ref().is_some_and(|session| session.id == id) {
@@ -148,6 +147,8 @@ impl VoicePreview {
         let player = ready_rx
             .recv_timeout(START_TIMEOUT)
             .map_err(|_| AppError::Audio("Timed out opening the audio device".into()))??;
+        let mut active = self.lock_for_start(id, ceremony_active)?;
+        Self::cancel(active.take());
         let mut session = Session {
             previous_volume: None,
             id,
@@ -156,7 +157,12 @@ impl VoicePreview {
         };
         session.apply_volume(volume, priority);
         session.player.play();
+        let started = Instant::now();
         *active = Some(session);
+        if started_tx.send(started).is_err() {
+            Self::cancel(active.take());
+            return Err(AppError::Audio("Preview worker stopped".into()));
+        }
         Ok(id.to_string())
     }
 
@@ -175,9 +181,31 @@ impl VoicePreview {
         }
     }
 
-    /// Stops whatever sample is playing, for example when a ceremony begins.
+    /// Cancels pending and playing samples when a ceremony begins.
     pub fn stop_all(&self) {
-        Self::cancel(self.lock().take());
+        let mut active = self.lock();
+        self.generation.fetch_add(1, Ordering::SeqCst);
+        Self::cancel(active.take());
+    }
+
+    // A slower device open must never replace a newer preview.
+    fn reserve_start(&self) -> u64 {
+        self.generation.fetch_add(1, Ordering::SeqCst) + 1
+    }
+
+    fn lock_for_start(
+        &self,
+        id: u64,
+        ceremony_active: impl FnOnce() -> bool,
+    ) -> Result<std::sync::MutexGuard<'_, Option<Session>>> {
+        let active = self.lock();
+        if ceremony_active() {
+            return Err(AppError::Audio("A ceremony is active".into()));
+        }
+        if self.generation.load(Ordering::SeqCst) != id {
+            return Err(AppError::Audio("Preview start cancelled".into()));
+        }
+        Ok(active)
     }
 
     fn cancel(session: Option<Session>) {
@@ -210,10 +238,33 @@ fn prepare(sink: &rodio::stream::MixerDeviceSink, path: &PathBuf) -> Result<Arc<
 }
 
 /// Blocks until the sample ends, is cancelled or reaches the length limit.
-fn wait(player: &Player, cancelled: &AtomicBool) {
-    let started = Instant::now();
+fn wait(player: &Player, cancelled: &AtomicBool, started: Instant) {
     while !player.empty() && !cancelled.load(Ordering::SeqCst) && started.elapsed() < MAX_SAMPLE {
         thread::sleep(Duration::from_millis(50));
     }
     player.stop();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::VoicePreview;
+
+    #[test]
+    fn ceremony_invalidates_pending_preview_even_after_it_ends() {
+        let preview = VoicePreview::default();
+        let pending = preview.reserve_start();
+        preview.stop_all();
+        assert!(preview.lock_for_start(pending, || false).is_err());
+        let next = preview.reserve_start();
+        assert!(preview.lock_for_start(next, || true).is_err());
+    }
+
+    #[test]
+    fn slow_device_open_cannot_replace_newer_preview() {
+        let preview = VoicePreview::default();
+        let slow = preview.reserve_start();
+        let newer = preview.reserve_start();
+        assert!(preview.lock_for_start(newer, || false).is_ok());
+        assert!(preview.lock_for_start(slow, || false).is_err());
+    }
 }
